@@ -83,5 +83,5 @@ export function structuredData(page) {
 // A small optional reading guide, not a ranking signal or crawler permission.
 // Reuse approved copy so it cannot drift into a separate marketing page.
 export function llmsText() {
-  return `# ${identity.name}\n\n> ${identity.description}\n\n## Services\n\n${services.map(service => `- ${service.name}: ${service.description}`).join('\n')}\n\n## Pages\n\n${pages.map(page => `- [${page.title}](${origin}${page.path}): ${page.description}`).join('\n')}\n\n## Profiles\n\n${identity.profiles.map(url => `- [${new URL(url).hostname}](${url})`).join('\n')}\n`;
+  return `# ${identity.name}\n\n> ${identity.description}\n\n## Services\n\n${services.map(service => `- [${service.name}](${origin}/work-with-me/#services-title): ${service.description}`).join('\n')}\n\n## Pages\n\n${pages.map(page => `- [${page.title}](${origin}${page.path}): ${page.description}`).join('\n')}\n\n## Profiles\n\n${identity.profiles.map(url => `- [${new URL(url).hostname}](${url})`).join('\n')}\n`;
 }

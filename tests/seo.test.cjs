@@ -110,7 +110,11 @@ test('the optional reading guide uses only current canonical pages and approved 
   const guide = read('llms.txt');
   assert.ok(guide.startsWith(`# ${identity.name}\n\n> ${identity.description}\n`));
   assert.ok(decode(read('index.html').split('<main')[1]).includes(identity.description));
-  for (const service of services) assert.ok(guide.includes(`- ${service.name}: ${service.description}\n`));
+  for (const service of services) assert.ok(guide.includes(`- [${service.name}](${origin}/work-with-me/#services-title): ${service.description}\n`));
+  const entries = guide.split('\n').filter(line => line.startsWith('- '));
+  assert.equal(entries.length, services.length + pages.length + identity.profiles.length);
+  for (const entry of entries) assert.match(entry, /^- \[[^\]]+\]\(https:\/\/[^)]+\)(?:: .+)?$/, 'Each section entry must be a link, not an unparsed plain bullet');
+  assert.ok(read('work-with-me/index.html').includes('id="services-title"'));
   for (const page of pages) {
     assert.ok(guide.includes(`[${page.title}](${origin}${page.path}): ${page.description}`));
     assert.ok(read(`.${page.path}index.html`).includes('<link rel="describedby" href="/llms.txt" type="text/plain"'));

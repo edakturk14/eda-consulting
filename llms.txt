@@ -4,10 +4,10 @@
 
 ## Services
 
-- Technical content: Help developers and users understand your product.
-- Product launches: Introduce new products and features with clear messaging.
-- Developer onboarding: Make the path from signup to a working integration easier.
-- Community & growth: Help developers discover your product and build a community around it.
+- [Technical content](https://www.edaakturk.com/work-with-me/#services-title): Help developers and users understand your product.
+- [Product launches](https://www.edaakturk.com/work-with-me/#services-title): Introduce new products and features with clear messaging.
+- [Developer onboarding](https://www.edaakturk.com/work-with-me/#services-title): Make the path from signup to a working integration easier.
+- [Community & growth](https://www.edaakturk.com/work-with-me/#services-title): Help developers discover your product and build a community around it.
 
 ## Pages
 
