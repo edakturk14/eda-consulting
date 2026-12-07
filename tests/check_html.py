@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 ROUTES = ['/', '/experience/', '/work/', '/writing/', '/work-with-me/']
-NAV_ROUTES = ['/work/', '/writing/', '/work-with-me/', '/#background-title']
+NAV_ROUTES = ['/work/', '/writing/', '/work-with-me/', '/#about']
 
 
 class Page(HTMLParser):
@@ -52,6 +52,7 @@ class Page(HTMLParser):
 
 pages = {route: Page(ROOT / route.lstrip('/') / 'index.html') for route in ROUTES}
 site_origin = pages['/'].canonical.rstrip('/')
+assert {'about', 'background-title'} <= pages['/'].ids, 'Keep the clean About target and legacy bookmarks working'
 for route, page in pages.items():
     assert page.headings == 1, f'Expected one main heading: {route}'
     assert page.current == ([route] if route in NAV_ROUTES else []), f'Incorrect active navigation: {route}'

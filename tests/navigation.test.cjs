@@ -32,7 +32,7 @@ function setup({automatic = true, onPageReady, mobile = false, reduced = false, 
       closest(selector) {return selector === 'a[href]' ? this : selector === '#site-navigation' && options.navigation ? this : null;}
     };
   }
-  const links = routes.map(path => anchor(path === '/' ? '/#background-title' : path, {navigation:true}));
+  const links = routes.map(path => anchor(path === '/' ? '/#about' : path, {navigation:true}));
   const toggle = {...anchor('/'), ...attributeNode({'aria-expanded':'false'}), getClientRects() {return mobile ? [{}] : [];}};
   const main = {
     ...attributeNode(), id:'main',
@@ -63,7 +63,7 @@ function setup({automatic = true, onPageReady, mobile = false, reduced = false, 
     scrollTo({left,top}) {this.scrollX = left; this.scrollY = top;},
     addEventListener(type,handler) {windowHandlers.set(type,handler);}
   };
-  const targets = new Map(['buidlguidl','background-title','work-videos','work-talks'].map(id => [id, {
+  const targets = new Map(['buidlguidl','about','background-title','work-videos','work-talks'].map(id => [id, {
     ...attributeNode(), id,
     matches() {return this.getAttribute('tabindex') !== null;},
     closest() {return null;},
@@ -163,13 +163,13 @@ test('page links replace only main content and update URL, title, metadata, and 
 test('About reaches its section without falsely marking the homepage as the current About page', async () => {
   const page = setup();
   await page.click('/work/');
-  await page.click('/#background-title');
+  await page.click('/#about');
   assert.equal(page.state.page, '/');
   assert.equal(page.window.scrollY, 540);
-  assert.equal(page.state.targetFocus, 'background-title');
-  assert.equal(page.document.getElementById('background-title').getAttribute('tabindex'), '-1');
+  assert.equal(page.state.targetFocus, 'about');
+  assert.equal(page.document.getElementById('about').getAttribute('tabindex'), '-1');
   page.state.targetBlur();
-  assert.equal(page.document.getElementById('background-title').getAttribute('tabindex'), null);
+  assert.equal(page.document.getElementById('about').getAttribute('tabindex'), null);
   assert.ok(page.links.every(link => link.getAttribute('aria-current') === null));
   await page.click('/');
   assert.ok(page.links.every(link => link.getAttribute('aria-current') === null));
@@ -207,13 +207,13 @@ test('Back and Forward restore keyboard focus as well as scroll across an About 
   page.links[0].focus();
   page.windowHandlers.get('pagehide')();
   const originFocus = page.history.state.edaFocus;
-  await page.click('/#background-title');
+  await page.click('/#about');
   const aboutFocus = page.history.state.edaFocus;
   await page.pop('/', {x:0,y:0}, originFocus);
   assert.equal(page.document.activeElement, page.links[0]);
   assert.equal(page.window.scrollY, 0);
-  await page.pop('/#background-title', {x:0,y:540}, aboutFocus);
-  assert.equal(page.document.activeElement, page.document.getElementById('background-title'));
+  await page.pop('/#about', {x:0,y:540}, aboutFocus);
+  assert.equal(page.document.activeElement, page.document.getElementById('about'));
   assert.equal(page.window.scrollY, 540);
 });
 test('Back to a closed mobile navigation menu restores its visible trigger instead of losing focus', async () => {
@@ -221,14 +221,14 @@ test('Back to a closed mobile navigation menu restores its visible trigger inste
   page.links[0].focus();
   page.windowHandlers.get('pagehide')();
   const saved = page.history.state.edaFocus;
-  await page.click('/#background-title');
+  await page.click('/#about');
   await page.pop('/', {x:0,y:0}, saved);
   assert.equal(page.document.activeElement, page.toggle);
   assert.equal(page.toggle.getAttribute('aria-expanded'), 'false');
 });
 test('a focus change without scrolling is saved for the next Forward visit', async () => {
   const page = setup();
-  await page.click('/#background-title');
+  await page.click('/#about');
   const link = page.anchor('https://www.linkedin.com/in/eda/');
   link.parentElement = page.main;
   page.main.children = [link];
@@ -236,7 +236,7 @@ test('a focus change without scrolling is saved for the next Forward visit', asy
   page.documentHandlers.get('focusin')({target:link});
   const saved = page.history.state.edaFocus;
   await page.pop('/', {x:0,y:0});
-  await page.pop('/#background-title', {x:0,y:540}, saved);
+  await page.pop('/#about', {x:0,y:540}, saved);
   assert.equal(page.document.activeElement, link);
   assert.equal(page.window.scrollY, 540);
 });
