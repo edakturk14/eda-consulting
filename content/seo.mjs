@@ -1,9 +1,10 @@
-import {origin} from './site.mjs';
-import {services} from './services.mjs';
+import {origin, pages} from './site.mjs';
+import {services, questions} from './services.mjs';
 
 export const identity = {
   name:'Eda Akturk',
   image:'/eda-akturk.jpeg',
+  description:'I help technical teams with developer relations, technical content and product education.',
   profiles:[
     'https://x.com/edatweets_',
     'https://www.linkedin.com/in/eda-akturk-a9624b105/',
@@ -29,29 +30,33 @@ export function structuredData(page) {
     url:canonical,
     name:page.title,
     description:page.description,
+    inLanguage:'en',
     isPartOf:{'@id':websiteID},
     about:{'@id':personID},
   };
-  const graph = [webpage];
-  if (page.id === 'home') {
-    webpage.mainEntity = {'@id':personID};
-    graph.push({
+  // Every route is understandable on its own, with the same linked identity.
+  const graph = [webpage, {
       '@type':'WebSite', '@id':websiteID, url:`${origin}/`,
-      name:identity.name, publisher:{'@id':personID},
+      name:identity.name, inLanguage:'en', publisher:{'@id':personID},
     }, {
       '@type':'Person', '@id':personID, name:identity.name,
       url:`${origin}/`, image:`${origin}${identity.image}`,
-      description:'I help technical teams with developer relations, technical content and product education.',
+      description:identity.description,
       sameAs:identity.profiles,
-      mainEntityOfPage:{'@id':webpage['@id']},
-    });
-  }
+      mainEntityOfPage:{'@id':`${origin}/#webpage`},
+    }];
+  if (page.id === 'home') webpage.mainEntity = {'@id':personID};
   if (page.id === 'work-with-me') {
     webpage.mainEntity = {'@id':serviceID};
+    const faqID = `${canonical}#services-faq-title`;
+    webpage.hasPart = {'@id':faqID};
     graph.push({
-      '@type':'ProfessionalService', '@id':serviceID,
+      // This is an individual's service, not a physical LocalBusiness.
+      '@type':'Service', '@id':serviceID,
       name:identity.name, url:canonical, description:page.description,
       image:`${origin}${social.image}`,
+      provider:{'@id':personID},
+      serviceType:services.map(service => service.name),
       hasOfferCatalog:{
         '@type':'OfferCatalog', name:'How we can work together',
         itemListElement:services.map(service => ({
@@ -62,8 +67,21 @@ export function structuredData(page) {
           },
         })),
       },
+    }, {
+      '@type':'FAQPage', '@id':faqID,
+      isPartOf:{'@id':webpage['@id']},
+      mainEntity:questions.map(({question, answer}) => ({
+        '@type':'Question', name:question,
+        acceptedAnswer:{'@type':'Answer', text:answer},
+      })),
     });
   }
   // Raw-text script elements must not allow content to close the JSON-LD tag.
   return JSON.stringify({'@context':'https://schema.org', '@graph':graph}).replaceAll('<', '\\u003c');
+}
+
+// A small optional reading guide, not a ranking signal or crawler permission.
+// Reuse approved copy so it cannot drift into a separate marketing page.
+export function llmsText() {
+  return `# ${identity.name}\n\n> ${identity.description}\n\n## Services\n\n${services.map(service => `- ${service.name}: ${service.description}`).join('\n')}\n\n## Pages\n\n${pages.map(page => `- [${page.title}](${origin}${page.path}): ${page.description}`).join('\n')}\n\n## Profiles\n\n${identity.profiles.map(url => `- [${new URL(url).hostname}](${url})`).join('\n')}\n`;
 }
