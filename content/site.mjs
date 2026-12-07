@@ -1,5 +1,5 @@
 // Change this one origin and rebuild when moving domains. Keep internal links relative to the host.
-export const origin = 'https://www.edatweets.com';
+export const origin = 'https://www.edaakturk.com';
 export const pages = [
   {id:'home', path:'/', navHref:'/#background-title', label:'About me', title:'Eda Akturk — Technical Content & Developer Relations Consultant', description:'Technical content, developer education, and growth for technical founders and teams building developer tools and AI products. Explore Eda Akturk’s work.'},
   {id:'experience', path:'/experience/', label:'Experience', title:'Developer Relations & Engineering Experience — Eda Akturk', description:'From engineering and enterprise technology to developer relations, product, and partner engineering. My experience at Hyperlane, BuidlGuidl, World Bank, Cisco, and GE.'},

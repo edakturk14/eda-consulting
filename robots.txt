@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.edatweets.com/sitemap.xml
+Sitemap: https://www.edaakturk.com/sitemap.xml

@@ -32,9 +32,9 @@ Commit the generated HTML after rebuilding. Keep the existing artwork and suppli
 
 ## Separate deployment
 
-This repository is not connected to a production deployment yet. When ready, create a **new Vercel project** by importing `edakturk14/eda-consulting`; do not reuse or modify the personal website’s Vercel project, domains, environment settings or DNS.
+This repository is connected to the separate [Vercel project `eda-consulting`](https://vercel.com/edakturk14s-projects/eda-consulting), using the `main` branch of `edakturk14/eda-consulting`. Its intended domain is `www.edaakturk.com`, with `edaakturk.com` redirecting there. Keep `edatweets.com`, `www.edatweets.com`, `eda-akturk.com` and the personal website’s existing Vercel project unchanged.
 
-Use `npm run build` as the build command and the repository root as the static output. The Node function in `api/contact.mjs` handles `/api/contact` on Vercel. Before publishing, set `origin` in `content/site.mjs` to this new website’s chosen public URL and rebuild. The imported value is still `https://www.edatweets.com` solely to preserve the preview snapshot; it is **not** a request to move or replace that domain. The canonical tags, sitemap, robots.txt, sharing metadata and production-only analytics follow that single origin.
+Use `npm run build` as the build command and the repository root as the static output. The Node function in `api/contact.mjs` handles `/api/contact` on Vercel. The `origin` in `content/site.mjs` is `https://www.edaakturk.com`; canonical tags, sitemap, robots.txt, sharing metadata and production-only analytics follow that single origin. Configure and verify the new deployment before moving the two consulting-domain hostnames; no other domain or DNS record needs to move.
 
 ## Contact form
 
@@ -45,8 +45,8 @@ Configure server-only environment variables on this website’s **new** hosting 
 | Variable | Purpose |
 | --- | --- |
 | `RESEND_API_KEY` | Resend sending key; never commit it or expose it in browser code. |
-| `RESEND_FROM_EMAIL` | A sender on a domain verified in Resend; required in Production. |
+| `RESEND_FROM_EMAIL` | Explicit sender required in Production; currently `Eda Akturk website <onboarding@resend.dev>` for the approved temporary recipient. |
 
-For local/preview use, the `onboarding@resend.dev` fallback can send only to the Resend account owner. Production domain verification is a later action; this repository does not change DNS. No real email is sent by the automated test suite.
+The `onboarding@resend.dev` test sender can send only to the Resend account owner, the approved temporary recipient above. Production must configure it explicitly; the automatic fallback is local/preview only. Replacing it with a sender on an independently verified Resend domain remains a later action. No mail-related DNS change is part of this setup, and no real email is sent by the automated test suite.
 
 The UI shows success only after provider acceptance. Honeypot validation, bounded requests, idempotency and a best-effort limit of five valid attempts per client IP per 15 minutes protect the endpoint. The rate limit is per warm function instance, not a distributed quota. No Cloudflare or Turnstile setup is required.
