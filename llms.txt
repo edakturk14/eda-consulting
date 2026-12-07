@@ -1,0 +1,25 @@
+# Eda Akturk
+
+> I help technical teams with developer relations, technical content and product education.
+
+## Services
+
+- [Technical content](https://www.edaakturk.com/work-with-me/#services-title): Help developers and users understand your product.
+- [Product launches](https://www.edaakturk.com/work-with-me/#services-title): Introduce new products and features with clear messaging.
+- [Developer onboarding](https://www.edaakturk.com/work-with-me/#services-title): Make the path from signup to a working integration easier.
+- [Community & growth](https://www.edaakturk.com/work-with-me/#services-title): Help developers discover your product and build a community around it.
+
+## Pages
+
+- [Eda Akturk — Technical Content & Developer Relations Consultant](https://www.edaakturk.com/): Developer relations and technical content consulting for technical founders and teams: product education, developer onboarding, documentation and launches.
+- [Developer Relations & Engineering Experience — Eda Akturk](https://www.edaakturk.com/experience/): From engineering and enterprise technology to developer relations, product, and partner engineering. My experience at Hyperlane, BuidlGuidl, World Bank, Cisco, and GE.
+- [Developer Programs, Demos & Technical Talks — Eda Akturk](https://www.edaakturk.com/work/): Developer programs, product demos, technical talks, and workshops by Eda Akturk. Explore BuidlGuidl Batches, The Builder Show, Hyperlane, and more.
+- [Technical Writing & Developer Education — Eda Akturk](https://www.edaakturk.com/writing/): Technical explainers, tutorials, and writing about AI, crypto, marketing, and technology by Eda Akturk. Read selected work and subscribe on Substack.
+- [Technical Content & Developer Relations Consulting — Eda Akturk](https://www.edaakturk.com/work-with-me/): Work with Eda Akturk on technical content, developer relations, product launches, developer onboarding and technical training for developer tools and AI products.
+
+## Profiles
+
+- [x.com](https://x.com/edatweets_)
+- [www.linkedin.com](https://www.linkedin.com/in/eda-akturk-a9624b105/)
+- [github.com](https://github.com/edakturk14)
+- [edatweets.substack.com](https://edatweets.substack.com/)

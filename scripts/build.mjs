@@ -5,7 +5,7 @@ import {items, workGroups} from '../content/gallery.mjs';
 import {featuredWriting, featuredIDs, archiveWriting, subscriptionURL, writingFilter} from '../content/writing.mjs';
 import {origin, pages} from '../content/site.mjs';
 import {services, questions} from '../content/services.mjs';
-import {identity, social, structuredData} from '../content/seo.mjs';
+import {identity, social, structuredData, llmsText} from '../content/seo.mjs';
 import {loadThumbnails, imageSizes} from './thumbnails.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -141,4 +141,5 @@ await writeFile(new URL('events/index.html', root), `<!doctype html>
 </head><body><p>Talks and workshops are now part of <a href="/work/#work-talks">Projects</a>.</p></body></html>\n`);
 await writeFile(new URL('sitemap.xml', root), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(page => `  <url><loc>${origin}${page.path}</loc></url>`).join('\n')}\n</urlset>\n`);
 await writeFile(new URL('robots.txt', root), `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
+await writeFile(new URL('llms.txt', root), llmsText());
 console.log(`Built ${pages.length} static pages in ${fileURLToPath(root)}`);

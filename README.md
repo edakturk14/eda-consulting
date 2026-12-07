@@ -25,10 +25,15 @@ npm test
 - `content/gallery.mjs`: selected projects and proof links.
 - `content/writing-posts.json` and `content/writing.mjs`: Writing archive and selected posts.
 - `content/site.mjs`: route metadata and canonical origin.
+- `content/seo.mjs`: linked identity/service/FAQ data and the generated `llms.txt` reading guide.
 - `content/layout.html`: shared header, footer and page template.
 - `styles.css`, `header.css`, `about.css`, `work.css` and `enquiry.css`: shared and scoped styles.
 
 Commit the generated HTML after rebuilding. Keep the existing artwork and supplied copy unless a change is requested. Asset credits and licenses are retained in `ASSET-SOURCES.md`, `LICENSE` and the font license files.
+
+## Search and AI reading
+
+The build generates route-specific metadata, canonical URLs, linked Schema.org data, `robots.txt`, `sitemap.xml` and `llms.txt`. Service and FAQ markup reuse the visible service cards and answers; the service provider is Eda as a person, not a claimed physical business. The shared layout links to the small `llms.txt` guide, which reuses existing page descriptions, services and profile links. This is an optional reading aid, not a Google requirement or a guarantee of indexing, rankings, rich results or AI citations. Public pages are static HTML and the general robots rule allows search crawlers; no JavaScript is required to read the page content or FAQ answers.
 
 ## Separate deployment
 
