@@ -1,7 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {Readable} = require('node:stream');
-const valid = {name:'Preview tester', email:'test@example.com', company:'Example team', service:'Technical content', timeline:'', message:'A contact form test.', website:'', submissionId:'01234567-89ab-4def-8abc-0123456789ab'};
+const valid = {name:'Preview tester', email:'test@example.com', company:'Example team', service:'Technical Content & Documentation', timeline:'', message:'A contact form test.', website:'', submissionId:'01234567-89ab-4def-8abc-0123456789ab'};
 
 async function setup(options = {}) {
   const {createContactHandler} = await import('../api/contact.mjs');
