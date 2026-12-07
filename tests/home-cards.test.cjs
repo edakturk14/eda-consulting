@@ -7,11 +7,11 @@ test('Home has the three requested static projects with their exact published co
   const {items} = await import('../content/gallery.mjs');
   const html = readFileSync('index.html','utf8');
   const cards = [...html.matchAll(/<article class="home-project" data-project-card aria-labelledby="home-project-([^"]+)">([\s\S]*?)<\/article>/g)];
-  assert.deepEqual(cards.map(match => match[1]), ['batches','web2-web3','hyperlane-mcp']);
+  assert.deepEqual(cards.map(match => match[1]), ['batches','web2-web3','zk-guide']);
   for (const [,id,card] of cards) {
     const item = items.find(p => p.id === id);
     assert.ok(card.includes(escape(item.title)));
-    assert.ok(card.includes(escape(item.description)));
+    assert.ok(card.includes(escape(item.description || item.meta)));
     assert.ok(card.includes(`alt="${escape(item.alt)}"`));
     for (const [label,url] of item.links) {
       assert.ok(card.includes(`href="${escape(url)}"`));

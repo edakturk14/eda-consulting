@@ -14,7 +14,7 @@ function setup({pending = false} = {}) {
   const success = {hidden:true,focus() {this.focused = true;}};
   const prompts = Array.from({length:3}, () => ({hidden:false}));
   const regions = ['enquiry-title','contact-title'].map(label => ({'aria-labelledby':label, setAttribute(name,value) {this[name] = value;}}));
-  const fields = [['name','Test'],['email','test@example.com'],['company','Example'],['service','Technical Content & Documentation'],['timeline',''],['message','A test'],['website','']];
+  const fields = [['name','Test'],['email','test@example.com'],['company','Example'],['service','Technical Content & Education'],['timeline',''],['message','A test'],['website','']];
   const form = {
     action:'https://example.com/api/contact', hidden:false,
     querySelector:selector => selector === '[type="submit"]' ? button : error,

@@ -57,7 +57,7 @@ function writingMetadata(item, featured = false, archive = false) {
 }
 
 function homeProjects() {
-  const projects = ['batches', 'web2-web3', 'hyperlane-mcp'].map(id => items.find(item => item.id === id));
+  const projects = ['batches', 'web2-web3', 'zk-guide'].map(id => items.find(item => item.id === id));
   const image = item => {
     const candidates = thumbnails.get(item.image);
     const first = candidates?.[0];
@@ -65,7 +65,7 @@ function homeProjects() {
     return `<img src="/${escape(first?.path || item.image)}"${responsive} alt="${escape(item.alt)}" loading="lazy" decoding="async" />`;
   };
   const links = item => item.links.map(([label,url]) => external(url, `${escape(label)} <span aria-hidden="true">↗</span>`, 'external-link')).join(' ');
-  const cards = projects.map(item => `<article class="home-project" data-project-card aria-labelledby="home-project-${item.id}"><div class="home-project-image">${image(item)}</div><h3 id="home-project-${item.id}">${escape(item.title)}</h3><p>${escape(item.description)}</p><div class="home-project-links">${links(item)}</div></article>`).join('\n');
+  const cards = projects.map(item => `<article class="home-project" data-project-card aria-labelledby="home-project-${item.id}"><div class="home-project-image">${image(item)}</div><h3 id="home-project-${item.id}">${escape(item.title)}</h3><p>${escape(item.description || item.meta)}</p><div class="home-project-links">${links(item)}</div></article>`).join('\n');
   return `<section class="home-work" id="selected-work" aria-labelledby="home-work-title" tabindex="-1"><div class="home-work-heading"><h2 class="home-section-title" id="home-work-title">Projects</h2><a class="external-link home-all-work" href="/work/">View more <span aria-hidden="true">↗</span></a></div><div class="home-projects-grid">${cards}</div></section>`;
 }
 
