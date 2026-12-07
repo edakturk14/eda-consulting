@@ -1,15 +1,15 @@
 // The existing service copy feeds both the visible cards and structured data.
 export const services = [
-  {name:'Technical content', description:'Help developers and users understand your product.', examples:[
+  {name:'Technical Content & Documentation', description:"Help developers, partners, and users understand what you're building.", examples:[
     'Articles, tutorials, and newsletters', 'Sponsored deep dives and walkthroughs', 'Technical presentations',
   ]},
-  {name:'Product launches', description:'Introduce new products and features with clear messaging.', examples:[
+  {name:'Product Communications', description:'Introduce new products and features with clear messaging.', examples:[
     'Launch messaging and announcements', 'Feature explainers', 'Product demos',
   ]},
-  {name:'Developer onboarding', description:'Make the path from signup to a working integration easier.', examples:[
+  {name:'Developer Experience', description:'Make the path from signup to a working integration easier.', examples:[
     'Onboarding reviews', 'Documentation and quickstarts', 'Code examples and sample projects',
   ]},
-  {name:'Community & growth', description:'Help developers discover your product and build a community around it.', examples:[
+  {name:'Community & Growth', description:'Help developers discover your product and build a community around it.', examples:[
     'Developer outreach and community programs', 'Event and hackathon planning', 'Technical talks and workshops',
   ]},
 ];
