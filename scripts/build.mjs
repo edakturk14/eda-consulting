@@ -57,7 +57,7 @@ function writingMetadata(item, featured = false, archive = false) {
 }
 
 function homeProjects() {
-  const projects = ['batches', 'web2-web3', 'zk-guide'].map(id => items.find(item => item.id === id));
+  const projects = ['batches', 'web2-web3', 'chatgpt-question'].map(id => items.find(item => item.id === id));
   const image = item => {
     const candidates = thumbnails.get(item.image);
     const first = candidates?.[0];
