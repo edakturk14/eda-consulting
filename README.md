@@ -1,2 +1,52 @@
 # eda-consulting
-Eda Akturk consulting website
+
+Eda Akturk’s standalone consulting website, based on the approved consulting preview. This is separate from the personal site at [edatweets.com](https://www.edatweets.com); deploying this project must not replace or change that site.
+
+## Local development
+
+Use Node.js 26 and Python 3. No npm dependencies are required.
+
+```sh
+npm run dev -- --port 3001
+```
+
+The development server builds the static pages, serves the contact API and disables caching. After editing content, run `npm run build`. Restart the development server after changing the contact API or service names so the server reloads its validation rules.
+
+```sh
+npm run build
+npm test
+```
+
+## Editing
+
+- `content/home.html`: homepage introduction, About and contact prompt.
+- `content/services.mjs`: service cards, enquiry options and FAQ.
+- `content/work-with-me.html`: services page, recommendations and contact form.
+- `content/gallery.mjs`: selected projects and proof links.
+- `content/writing-posts.json` and `content/writing.mjs`: Writing archive and selected posts.
+- `content/site.mjs`: route metadata and canonical origin.
+- `content/layout.html`: shared header, footer and page template.
+- `styles.css`, `header.css`, `about.css`, `work.css` and `enquiry.css`: shared and scoped styles.
+
+Commit the generated HTML after rebuilding. Keep the existing artwork and supplied copy unless a change is requested. Asset credits and licenses are retained in `ASSET-SOURCES.md`, `LICENSE` and the font license files.
+
+## Separate deployment
+
+This repository is not connected to a production deployment yet. When ready, create a **new Vercel project** by importing `edakturk14/eda-consulting`; do not reuse or modify the personal website’s Vercel project, domains, environment settings or DNS.
+
+Use `npm run build` as the build command and the repository root as the static output. The Node function in `api/contact.mjs` handles `/api/contact` on Vercel. Before publishing, set `origin` in `content/site.mjs` to this new website’s chosen public URL and rebuild. The imported value is still `https://www.edatweets.com` solely to preserve the preview snapshot; it is **not** a request to move or replace that domain. The canonical tags, sitemap, robots.txt, sharing metadata and production-only analytics follow that single origin.
+
+## Contact form
+
+The form requires name, email, company, service and message; Timeline is optional. The fixed temporary recipient is `edakturk96@gmail.com`. The visible fallback remains `edakturk19@gmail.com`.
+
+Configure server-only environment variables on this website’s **new** hosting project:
+
+| Variable | Purpose |
+| --- | --- |
+| `RESEND_API_KEY` | Resend sending key; never commit it or expose it in browser code. |
+| `RESEND_FROM_EMAIL` | A sender on a domain verified in Resend; required in Production. |
+
+For local/preview use, the `onboarding@resend.dev` fallback can send only to the Resend account owner. Production domain verification is a later action; this repository does not change DNS. No real email is sent by the automated test suite.
+
+The UI shows success only after provider acceptance. Honeypot validation, bounded requests, idempotency and a best-effort limit of five valid attempts per client IP per 15 minutes protect the endpoint. The rate limit is per warm function instance, not a distributed quota. No Cloudflare or Turnstile setup is required.

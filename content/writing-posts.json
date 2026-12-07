@@ -1,0 +1,569 @@
+[
+  {
+    "archiveId": "writing-post-67",
+    "title": "What Is Harness Engineering?",
+    "url": "https://edatweets.substack.com/p/what-is-harness-engineering",
+    "publishedAt": "2026-12-06",
+    "platform": "Substack",
+    "category": "Technical explainer",
+    "topic": "AI"
+  },
+  {
+    "archiveId": "writing-post-0",
+    "title": "Why you don’t understand what you’re reading",
+    "url": "https://edatweets.substack.com/p/why-you-dont-understand-what-youre",
+    "publishedAt": "2026-11-19",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-1",
+    "title": "Notes from the future (San Francisco)",
+    "url": "https://edatweets.substack.com/p/notes-from-the-future-san-francisco",
+    "publishedAt": "2026-11-01",
+    "platform": "Substack",
+    "category": "Life",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-2",
+    "title": "Building in Public (Alexandr Wang’s Version)",
+    "url": "https://edatweets.substack.com/p/building-in-public-alexandr-wangs",
+    "publishedAt": "2026-10-22",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-3",
+    "title": "What Happened Online: September",
+    "url": "https://edatweets.substack.com/p/what-happened-online-september",
+    "publishedAt": "2026-09-28",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-4",
+    "title": "The 5 Grok Bots I actually use",
+    "url": "https://edatweets.substack.com/p/the-5-grok-bots-i-actually-use",
+    "publishedAt": "2026-09-22",
+    "platform": "Substack",
+    "category": "Technical explainer",
+    "topic": "AI"
+  },
+  {
+    "archiveId": "writing-post-5",
+    "title": "Why Does Every Tech Company Have a Pop-Up Now?",
+    "url": "https://edatweets.substack.com/p/why-does-every-tech-company-have",
+    "publishedAt": "2026-08-30",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-6",
+    "title": "Stuff I Hand Off to AI",
+    "url": "https://edatweets.substack.com/p/stuff-i-hand-off-to-ai",
+    "publishedAt": "2026-07-02",
+    "platform": "Substack",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-7",
+    "title": "Not a crypto newsletter",
+    "url": "https://edatweets.substack.com/p/not-a-crypto-newsletter",
+    "publishedAt": "2026-05-14",
+    "platform": "Substack",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-8",
+    "title": "A note to my future self on my 30th birthday",
+    "url": "https://edatweets.substack.com/p/a-note-to-my-future-self-on-my-30th",
+    "publishedAt": "2026-04-22",
+    "platform": "Substack",
+    "category": "Life",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-10",
+    "title": "Moltbook: Bots Have Their Own Reddit Now",
+    "url": "https://edatweets.substack.com/p/moltbook-bots-have-their-own-reddit",
+    "publishedAt": "2026-02-01",
+    "platform": "Substack",
+    "category": "Technical explainer",
+    "topic": "AI"
+  },
+  {
+    "archiveId": "writing-post-11",
+    "title": "A Beginner's Guide to Claude Code (No Coding Required)",
+    "url": "https://edatweets.substack.com/p/a-beginners-guide-to-claude-code",
+    "publishedAt": "2026-01-26",
+    "platform": "Substack",
+    "category": "Technical explainer",
+    "topic": "AI"
+  },
+  {
+    "archiveId": "writing-post-12",
+    "title": "First Impressions: Claude Cowork",
+    "url": "https://edatweets.substack.com/p/first-impressions-claude-cowork",
+    "publishedAt": "2026-01-18",
+    "platform": "Substack",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-13",
+    "title": "Startup campaigns, products, and clear comms",
+    "url": "https://edatweets.substack.com/p/startup-campaigns-products-and-clear",
+    "publishedAt": "2025-12-28",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-14",
+    "title": "Storytelling: An Engineer's Superpower",
+    "url": "https://edatweets.substack.com/p/storytelling-an-engineers-superpower",
+    "publishedAt": "2025-12-21",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-15",
+    "title": "The future is hot, high, and lonely.",
+    "url": "https://edatweets.substack.com/p/the-future-is-hot-high-and-lonely",
+    "publishedAt": "2025-12-14",
+    "platform": "Substack",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-16",
+    "title": "This Week on My Feed",
+    "url": "https://edatweets.substack.com/p/this-week-on-my-feed",
+    "publishedAt": "2025-12-07",
+    "platform": "Substack",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-17",
+    "title": "Notes From Devconnect Buenos Aires",
+    "url": "https://edatweets.substack.com/p/notes-from-devconnect-buenos-aires",
+    "publishedAt": "2025-11-30",
+    "platform": "Substack",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-18",
+    "title": "Everything I Know About Prediction Markets + How to Build One",
+    "url": "https://edatweets.substack.com/p/everything-i-know-about-prediction",
+    "publishedAt": "2025-11-19",
+    "platform": "Substack",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-19",
+    "title": "Never been a better time to be a storyteller in tech",
+    "url": "https://edatweets.substack.com/p/never-been-a-better-time-to-be-a",
+    "publishedAt": "2025-11-09",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-20",
+    "title": "The Barbell Effect Comes for Media",
+    "url": "https://edatweets.substack.com/p/the-barbell-effect-comes-for-media",
+    "publishedAt": "2025-11-02",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-21",
+    "title": "AI + crypto, not just for the VC pitch",
+    "url": "https://edatweets.substack.com/p/ai-crypto-not-just-for-the-vc-pitch",
+    "publishedAt": "2025-10-26",
+    "platform": "Substack",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-22",
+    "title": "Ramp Just Made Finance Fun & Streamed It Live",
+    "url": "https://edatweets.substack.com/p/ramp-just-made-finance-fun-and-streamed",
+    "publishedAt": "2025-10-19",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-23",
+    "title": "Everything is social, whether you like it or not",
+    "url": "https://edatweets.substack.com/p/everything-is-social-whether-you",
+    "publishedAt": "2025-10-12",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-24",
+    "title": "How Many Pots and Pans Do Adults Own?",
+    "url": "https://edatweets.substack.com/p/how-many-pots-and-pans-do-adults",
+    "publishedAt": "2025-09-28",
+    "platform": "Substack",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-25",
+    "title": "On Explaining Things Simply",
+    "url": "https://edatweets.substack.com/p/on-explaining-things-simply",
+    "publishedAt": "2025-09-17",
+    "platform": "Substack",
+    "category": "Marketing & growth",
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-26",
+    "title": "From my 28th Sunday in New York",
+    "url": "https://edatweets.substack.com/p/from-my-28th-sunday-in-new-york",
+    "publishedAt": "2025-09-10",
+    "platform": "Substack",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-27",
+    "title": "I'm starting a newsletter",
+    "url": "https://edatweets.substack.com/p/im-starting-a-newsletter",
+    "publishedAt": "2025-09-03",
+    "platform": "Substack",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-28",
+    "title": "EigenCloud: Cloud-Like Apps, Crypto-Level Trust",
+    "url": "https://paragraph.com/@edatweets/eigencloud-cloud-like-apps-crypto-level-trust",
+    "publishedAt": "2025-07-07",
+    "platform": "Paragraph",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-31",
+    "title": "Games Are Cool, Autonomous Worlds Are Cooler",
+    "url": "https://paragraph.com/@edatweets/games-are-cool-autonomous-worlds-are-cooler",
+    "publishedAt": "2024-11-22",
+    "platform": "Paragraph",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-32",
+    "title": "Blockchain Interoperability & Building with Hyperlane",
+    "url": "https://paragraph.com/@edatweets/blockchain-interoperability-building-with-hyperlane",
+    "publishedAt": "2024-10-20",
+    "platform": "Paragraph",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-33",
+    "title": "EigenLayer AVS ecosystem",
+    "url": "https://paragraph.com/@edatweets/eigenlayer-avs-ecosystem",
+    "publishedAt": "2024-07-29",
+    "platform": "Paragraph",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-34",
+    "title": "EigenLayer: Intersubjective Faults, Token forking, bEIGEN & more",
+    "url": "https://paragraph.com/@edatweets/eigenlayer-intersubjective-faults-token-forking-beigen-more",
+    "publishedAt": "2024-06-04",
+    "platform": "Paragraph",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-35",
+    "title": "Decentralized Social Networks",
+    "url": "https://paragraph.com/@edatweets/decentralized-social-networks",
+    "publishedAt": "2024-02-13",
+    "platform": "Paragraph",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-37",
+    "title": "Restaking & EigenLayer",
+    "url": "https://paragraph.com/@edatweets/restaking-eigenlayer-2",
+    "publishedAt": "2024-01-07",
+    "platform": "Paragraph",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-38",
+    "title": "2 Years in Crypto 🎂",
+    "url": "https://paragraph.com/@edatweets/2-years-in-crypto",
+    "publishedAt": "2023-12-18",
+    "platform": "Paragraph",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-40",
+    "title": "Yet another local's guide to Istanbul",
+    "url": "https://paragraph.com/@edatweets/yet-another-local-s-guide-to-istanbul",
+    "publishedAt": "2023-11-05",
+    "platform": "Paragraph",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-41",
+    "title": "Restaking & Expanding Ethereum's Ecosystem w/EigenLayer",
+    "url": "https://paragraph.com/@edatweets/restaking-expanding-ethereum-s-ecosystem-w-eigenlayer",
+    "publishedAt": "2023-05-09",
+    "platform": "Paragraph",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-42",
+    "title": "Building Decentralized Applications on Fuel",
+    "url": "https://eda.hashnode.dev/building-decentralized-applications-on-fuel",
+    "publishedAt": "2023-04-10",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-43",
+    "title": "Create & deploy an ERC-1155 smart contract to Optimism using Foundry",
+    "url": "https://eda.hashnode.dev/create-deploy-an-erc-1155-smart-contract-to-optimism-using-foundry",
+    "publishedAt": "2023-03-08",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-44",
+    "title": "Web3 Social & Farcaster",
+    "url": "https://paragraph.com/@edatweets/web3-social-farcaster",
+    "publishedAt": "2023-02-05",
+    "platform": "Paragraph",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-45",
+    "title": "Modular blockchains & Getting started w/Fuel",
+    "url": "https://eda.hashnode.dev/modular-blockchains-getting-started-with-fuel",
+    "publishedAt": "2023-01-11",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-46",
+    "title": "Intro to Zero-knowledge & Building zkApps w/Mina Protocol",
+    "url": "https://eda.hashnode.dev/zero-knowledge-building-zkapps-mina-protocol",
+    "publishedAt": "2022-11-15",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-47",
+    "title": "Foundry: Smart Contract Development Toolk",
+    "url": "https://eda.hashnode.dev/foundry-smart-contract-development-toolkit",
+    "publishedAt": "2022-10-27",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-48",
+    "title": "Getting Started w/StarkNet & writing smart contracts Cairo",
+    "url": "https://eda.hashnode.dev/developers-guide-to-starknet-and-cairo",
+    "publishedAt": "2022-10-02",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-49",
+    "title": "Hacking Smart Contracts",
+    "url": "https://eda.hashnode.dev/hacking-smart-contracts",
+    "publishedAt": "2022-09-11",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-50",
+    "title": "How to be a Web3 Power User",
+    "url": "https://eda.hashnode.dev/how-to-be-a-web3-power-user",
+    "publishedAt": "2022-08-25",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-51",
+    "title": "How to hack Smart Contracts?",
+    "url": "https://eda.hashnode.dev/how-to-hack-smart-contracts",
+    "publishedAt": "2022-07-27",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-52",
+    "title": "My First Web3 Hackathon",
+    "url": "https://eda.hashnode.dev/my-first-web3-hackathon",
+    "publishedAt": "2022-07-06",
+    "platform": "Hashnode",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-53",
+    "title": "BuidlGuidl",
+    "url": "https://eda.hashnode.dev/buidlguidl",
+    "publishedAt": "2022-06-10",
+    "platform": "Hashnode",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-54",
+    "title": "Web3 Social & Building w/Lens Protocol",
+    "url": "https://eda.hashnode.dev/web3-social-and-building-withlens-protocol",
+    "publishedAt": "2022-05-31",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-55",
+    "title": "How to get a job in Web3",
+    "url": "https://eda.hashnode.dev/how-to-get-a-job-in-web3",
+    "publishedAt": "2022-04-29",
+    "platform": "Hashnode",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-56",
+    "title": "Get Started Building Decentralized Applications on Ethereum",
+    "url": "https://eda.hashnode.dev/get-started-building-decentralized-applications-on-ethereum",
+    "publishedAt": "2022-03-29",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-57",
+    "title": "Building with Polygon",
+    "url": "https://eda.hashnode.dev/building-with-polygon",
+    "publishedAt": "2022-03-20",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-58",
+    "title": "Data in Web3 & Building Data App's w/Ceramic",
+    "url": "https://eda.hashnode.dev/data-in-web3-and-building-data-apps-withceramic",
+    "publishedAt": "2022-03-02",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-59",
+    "title": "How to get started in Web3",
+    "url": "https://eda.hashnode.dev/how-to-get-started-in-web3",
+    "publishedAt": "2022-02-20",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-60",
+    "title": "It happened: I moved to web3 🎈",
+    "url": "https://eda.hashnode.dev/it-happened-i-moved-to-web3",
+    "publishedAt": "2022-02-02",
+    "platform": "Hashnode",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-61",
+    "title": "My Web3 Journey: Day 100 of #100daysofWeb3",
+    "url": "https://eda.hashnode.dev/my-web3-journey-day-100-of-100daysofweb3",
+    "publishedAt": "2022-01-06",
+    "platform": "Hashnode",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-62",
+    "title": "Why I'm excited about web3.0",
+    "url": "https://eda.hashnode.dev/why-im-excited-about-web30",
+    "publishedAt": "2021-12-27",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-63",
+    "title": "Intro to dApp's: Create your dApp backend w/Solidity",
+    "url": "https://eda.hashnode.dev/intro-to-dapps-create-your-dapp-backend-withsolidity",
+    "publishedAt": "2021-12-02",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-64",
+    "title": "Intro to dApp's: Create your dApp frontend w/React",
+    "url": "https://eda.hashnode.dev/intro-to-dapps-create-your-dapp-frontend-withreact",
+    "publishedAt": "2021-11-24",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  },
+  {
+    "archiveId": "writing-post-65",
+    "title": "My Web3 Journey: Day 50 of #100daysofWeb3",
+    "url": "https://eda.hashnode.dev/my-web3-journey-day-50-of-100daysofweb3",
+    "publishedAt": "2021-11-15",
+    "platform": "Hashnode",
+    "category": null,
+    "topic": null
+  },
+  {
+    "archiveId": "writing-post-66",
+    "title": "Create your own NFT collection on Ethereum w/Solidity",
+    "url": "https://eda.hashnode.dev/create-your-own-nft-collection-on-ethereum",
+    "publishedAt": "2021-11-01",
+    "platform": "Hashnode",
+    "category": "Technical explainer",
+    "topic": "Crypto"
+  }
+]

@@ -1,0 +1,38 @@
+/* Shared rounded, fixed thumbnail frames; original source files stay untouched. */
+.work-page .card img { filter:var(--image-rest); transition:filter var(--motion-image) var(--motion-ease); }
+.work-page #card-turkish-contract-course img { width:100%; height:100%; object-fit:cover; }
+.work-page .card:focus-within img, .work-page .card:active img, .work-page .card.image-active img { filter:saturate(1) brightness(1); }
+@media(hover:hover) { .work-page .card:hover img { filter:saturate(1) brightness(1); } }
+@media(prefers-reduced-motion:reduce) { .work-page .card img { transition:none; } }
+.work-page { --work-blue:var(--accent); --work-selected:var(--accent-soft); }
+:root[data-theme='dark'] .work-page { --work-blue:var(--accent); --work-selected:var(--accent-soft); }
+.work-heading { min-height:72px; margin-bottom:var(--space-24); }
+#portfolio.work-page .work-heading h1 { margin:0; }
+.work-section-nav { position:sticky; top:var(--work-header-height,84px); z-index:12; min-height:68px; margin-bottom:var(--space-32); padding:var(--space-12) 0; background:var(--paper); }
+.work-section-links { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-8); }
+.work-section-links a { display:inline-flex; align-items:center; min-height:var(--control-target); padding:9px var(--space-12); border-radius:var(--radius-control); font-size:var(--text-meta); line-height:1.5; color:var(--muted); }
+.work-section-links a[aria-current='location'] { background:var(--work-selected); color:var(--work-blue); }
+:root:not([data-theme='dark']) .work-section-links a[aria-current='location'] { position:relative; background:transparent; }
+:root:not([data-theme='dark']) .work-section-links a[aria-current='location']::after { content:''; position:absolute; left:12px; bottom:5px; width:24px; height:2px; background:var(--accent); }
+.work-section-links a:not([aria-current]):hover { background:var(--surface-hover); color:var(--ink); }
+.work-section-links a:focus-visible, .work-section-mobile :is(select,button):focus-visible { outline:2px solid var(--work-blue); outline-offset:2px; }
+.work-section-mobile { display:none; }
+#portfolio.work-page .work-group { scroll-margin-top:var(--work-anchor-gap,88px); }
+#portfolio.work-page .work-group + .work-group { margin-top:var(--section-gap); padding-top:0; border:0; }
+#portfolio.work-page .work-group-title { margin:0 0 var(--space-28); font-size:var(--section-title-size); font-weight:var(--weight-regular); line-height:var(--leading-heading); letter-spacing:-.5px; color:var(--ink); }
+#portfolio.work-page .work-grid { align-items:stretch; }
+.work-page .card-inner { display:flex; flex-direction:column; height:100%; }
+.work-page .card-caption :is(h2,h3) { min-height:0; }
+.work-page .card-links:not(:empty) { margin-top:var(--space-12); padding-top:0; }
+:root:not(.enhanced) .work-section-nav { position:static; }
+@media(max-width:700px) {
+  .work-heading { margin-bottom:var(--space-16); }
+  .work-section-nav { min-height:96px; margin-bottom:var(--space-28); }
+  :root.enhanced .work-section-links { display:none; }
+  :root.enhanced .work-section-mobile { display:grid; gap:6px; }
+  .work-section-mobile label { color:var(--muted); font-size:var(--text-small); }
+  .work-section-control { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-8); }
+  .work-section-mobile select { width:100%; min-width:0; min-height:var(--control-target); padding:9px var(--space-12); border:var(--border-subtle); border-radius:var(--radius-control); background:var(--raised-surface); color:var(--ink); font:inherit; font-size:16px; }
+  .work-section-go { min-width:44px; min-height:var(--control-target); padding:9px var(--space-12); border:0; border-radius:var(--radius-control); background:var(--work-selected); color:var(--work-blue); font:inherit; font-size:var(--text-meta); cursor:pointer; }
+  .work-page .card-inner { height:auto; }
+}

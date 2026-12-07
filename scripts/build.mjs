@@ -1,0 +1,144 @@
+import {readFile, writeFile, mkdir} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+import {items, workGroups} from '../content/gallery.mjs';
+import {featuredWriting, featuredIDs, archiveWriting, subscriptionURL, writingFilter} from '../content/writing.mjs';
+import {origin, pages} from '../content/site.mjs';
+import {services, questions} from '../content/services.mjs';
+import {identity, social, structuredData} from '../content/seo.mjs';
+import {loadThumbnails, imageSizes} from './thumbnails.mjs';
+
+const root = new URL('../', import.meta.url);
+const read = path => readFile(new URL(path, root), 'utf8');
+const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+let template = await read('content/layout.html');
+// Content-based URLs keep repeat visitors on the current CSS/runtime without
+// relying on manual version bumps or a particular host's cache headers.
+for (const [, asset] of template.matchAll(/(?:src|href)="(\/[^"?#]+\.(?:css|js|png|svg|ico))"/g)) {
+  const version = createHash('sha256').update(await readFile(new URL(asset.slice(1), root))).digest('hex').slice(0, 12);
+  template = template.replaceAll(`"${asset}"`, `"${asset}?v=${version}"`);
+}
+const thumbnails = await loadThumbnails(root, items);
+const external = (url, label, className = '') => `<a${className ? ` class="${className}"` : ''} href="${escape(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+
+function card(item, index) {
+  const image = `/${item.image}`;
+  const candidates = thumbnails.get(item.image);
+  const thumbnail = candidates?.[0];
+  const responsive = thumbnail ? ` srcset="${escape(candidates.map(candidate => `/${candidate.path} ${candidate.width}w`).join(', '))}" sizes="${imageSizes(item.section)}" width="${thumbnail.width}" height="${thumbnail.height}"` : '';
+  const heading = item.section === 'work' || item.category ? 'h3' : 'h2';
+  const visual = `<div class="card-visual"${item.section === 'events' ? ` style="aspect-ratio:${item.ratio}"` : ''}><img src="${escape(thumbnail ? `/${thumbnail.path}` : image)}"${responsive} alt="${escape(item.alt)}" loading="${index < 3 ? 'eager' : 'lazy'}" decoding="async"${item.fit ? ` style="object-fit:${item.fit}"` : ''} /></div>`;
+  if (item.section === 'writing') {
+    // Keep metadata links outside the image/title links; anchors cannot nest.
+    const title = external(item.url, escape(item.title), 'writing-card-title');
+    const readPost = external(item.url, `${escape(item.links[0][0])} <span aria-hidden="true">↗</span>`, 'external-link');
+    return `<article class="card" id="card-${item.id}" data-writing-filter="${writingFilter(item)}"><div class="card-inner">${external(item.url, visual, 'card-main-link')}<div class="card-caption"><h3>${title}</h3><p class="card-meta">${writingMetadata(item, true)}</p></div>${item.description ? `<p class="card-description">${escape(item.description)}</p>` : ''}<div class="card-links">${readPost}</div></div></article>`;
+  }
+  const metadata = item.category ? writingMetadata(item) : escape(item.meta).replace(/\b\d{4}[–—-]\d{4}\b/g, range => `<span class="date-range">${range}</span>`);
+  const caption = `<div class="card-caption"><${heading}>${escape(item.title)}</${heading}><p class="card-meta">${metadata}</p></div>`;
+  const main = item.group === 'community' ? visual + caption : external(item.links?.[0]?.[1] || image, visual + caption, 'card-main-link');
+  // Video thumbnails and titles already link to the first destination.
+  // Keep the other platforms without repeating that same watch link.
+  const additionalLinks = item.section === 'work' && item.group === 'videos' ? (item.links || []).slice(1) : (item.links || []);
+  const links = additionalLinks.map(([label, url]) => external(url, `${escape(label)} <span aria-hidden="true">↗</span>`, 'external-link')).join('\n');
+  return `<article class="card" id="card-${item.id}"${item.category ? ` data-writing-filter="${writingFilter(item)}"` : ''}><div class="card-inner">${main}${item.description ? `<p class="card-description">${escape(item.description)}</p>` : ''}<div class="card-links">${links}</div></div></article>`;
+}
+
+function writingMetadata(item, featured = false, archive = false) {
+  const category = item.category ? `<span>${escape(item.category)}</span>${item.topic ? ` <span class="writing-topic">${escape(item.topic)}</span>` : ''} <span aria-hidden="true">·</span> ` : '';
+  const date = new Date(`${item.publishedAt}T12:00:00Z`).toLocaleDateString('en-US', {month:'short', ...(!featured ? {day:'numeric'} : {}), year:'numeric', timeZone:'UTC'});
+  const publication = [
+    ...(!featured || item.platform !== 'Substack' ? [archive ? `<span class="writing-publisher">${escape(item.platform)}</span>` : external(item.url, escape(item.platform), 'writing-platform-link')] : []),
+    ...(item.links || []).slice(1).map(([label, url]) => external(url, `${escape(label)} ↗`, 'writing-cross-post')),
+    ...(!archive ? [`<time datetime="${item.publishedAt}">${date}</time>`] : []),
+  ].join(' <span aria-hidden="true">·</span> ');
+  if (archive) return `<span class="writing-row-details">${category}<span class="writing-publication">${publication}</span></span><span class="writing-row-date"><span class="writing-date-divider" aria-hidden="true">·</span><time datetime="${item.publishedAt}">${date}</time></span>`;
+  return `${category}<span class="writing-publication">${publication}</span>`;
+}
+
+function homeProjects() {
+  const projects = ['batches', 'web2-web3', 'hyperlane-mcp'].map(id => items.find(item => item.id === id));
+  const image = item => {
+    const candidates = thumbnails.get(item.image);
+    const first = candidates?.[0];
+    const responsive = first ? ` srcset="${escape(candidates.map(candidate => `/${candidate.path} ${candidate.width}w`).join(', '))}" sizes="(min-width: 900px) 300px, (min-width: 701px) 560px, calc(100vw - 80px)" width="${first.width}" height="${first.height}"` : '';
+    return `<img src="/${escape(first?.path || item.image)}"${responsive} alt="${escape(item.alt)}" loading="lazy" decoding="async" />`;
+  };
+  const links = item => item.links.map(([label,url]) => external(url, `${escape(label)} <span aria-hidden="true">↗</span>`, 'external-link')).join(' ');
+  const cards = projects.map(item => `<article class="home-project" data-project-card aria-labelledby="home-project-${item.id}"><div class="home-project-image">${image(item)}</div><h3 id="home-project-${item.id}">${escape(item.title)}</h3><p>${escape(item.description)}</p><div class="home-project-links">${links(item)}</div></article>`).join('\n');
+  return `<section class="home-work" id="selected-work" aria-labelledby="home-work-title" tabindex="-1"><div class="home-work-heading"><h2 class="home-section-title" id="home-work-title">Projects</h2><a class="external-link home-all-work" href="/work/">View more <span aria-hidden="true">↗</span></a></div><div class="home-projects-grid">${cards}</div></section>`;
+}
+
+function latestWriting() {
+  const posts = archiveWriting.slice(0,4);
+  const rows = posts.map(item => `<li class="home-writing-row">${external(item.url, escape(item.title), 'home-writing-title')}<p class="home-writing-meta"><time datetime="${item.publishedAt}">${new Date(`${item.publishedAt}T12:00:00Z`).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}</time></p></li>`).join('\n');
+  return `<section class="home-latest" aria-labelledby="home-writing-title"><div class="home-work-heading"><h2 class="home-section-title" id="home-writing-title">Latest writing</h2><a class="external-link" href="/writing/">View all writing <span aria-hidden="true">↗</span></a></div><ul class="home-writing-list">${rows}</ul></section>`;
+}
+
+function writingPage() {
+  const subscribe = () => external(subscriptionURL, 'Subscribe on Substack ↗', 'contact-email writing-subscribe button-primary');
+  const filters = [['all','All'], ['ai','AI explainers'], ['crypto','Crypto explainers'], ['marketing','Marketing & growth'], ['life','Life']];
+  const rows = archiveWriting.map(item => {
+    // Preserve original card anchors without duplicating a selected card's ID.
+    const rowID = item.archiveId || (item.id ? `${featuredIDs.includes(item.id) ? 'writing-post' : 'card'}-${item.id}` : null);
+    if (!rowID) throw new Error(`Missing stable archiveId for ${item.url}`);
+    return `<li class="writing-row" id="${rowID}" data-writing-filter="${writingFilter(item)}">${external(item.url, escape(item.title), 'writing-row-title')}<p class="writing-row-meta">${writingMetadata(item, false, true)}</p></li>`;
+  }).join('\n');
+  return `<section id="portfolio" class="writing-page" aria-labelledby="section-title">
+    <header class="writing-heading"><h1 id="section-title">Writing</h1><div class="writing-signup">${subscribe()}<p>Get new posts in your inbox.</p></div></header>
+    <div class="writing-platforms"><p>Now: ${external('https://edatweets.substack.com/', 'Substack')} · Previously: ${external('https://paragraph.com/@edatweets', 'Paragraph')} · ${external('https://eda.hashnode.dev/', 'Hashnode')}</p></div>
+    <section id="selected-writing" class="writing-selected" aria-labelledby="selected-writing-title" aria-roledescription="carousel"><div class="writing-selected-heading"><h2 id="selected-writing-title" class="writing-section-title">Selected writing</h2><div class="writing-carousel-controls" hidden><button type="button" data-writing-previous aria-label="Previous selected post" aria-controls="gallery" aria-disabled="true"><span aria-hidden="true">←</span></button><button type="button" data-writing-next aria-label="Next selected post" aria-controls="gallery" aria-disabled="false"><span aria-hidden="true">→</span></button></div></div><div class="gallery writing-carousel" id="gallery" data-section="writing" tabindex="0" role="group" aria-label="Selected writing articles">${featuredWriting.map(card).join('\n')}</div></section>
+    <section id="more-writing" class="writing-archive" aria-labelledby="more-writing-title"><h2 id="more-writing-title" class="writing-section-title">More writing</h2><div class="writing-filters" role="group" aria-label="Filter more writing" hidden>${filters.map(([value,label]) => `<button type="button" data-filter="${value}" aria-pressed="${value === 'all'}" aria-controls="writing-archive-rows">${escape(label)}</button>`).join('')}</div><p class="sr-only" id="writing-results" role="status" aria-live="polite" aria-atomic="true"></p><ul class="writing-rows" id="writing-archive-rows">${rows}</ul><p class="writing-empty" hidden>No matching posts. <button type="button" class="writing-reset">Return to All</button></p><button type="button" class="writing-show-more" aria-controls="writing-archive-rows" hidden>Show more</button></section>
+    <footer class="writing-footer"><p>Get new posts in your inbox.</p>${subscribe()}</footer>
+  </section>`;
+}
+
+function portfolio(section) {
+  if (section === 'writing') return writingPage();
+  const selected = items.filter(item => item.section === section);
+  if (section === 'writing') selected.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  let content;
+  if (section === 'work') {
+    let index = 0;
+    content = workGroups.map(group => `<section class="work-group" tabindex="-1" id="work-${group.id}" data-group="${group.id}" aria-labelledby="work-${group.id}-title"><h2 class="work-group-title" id="work-${group.id}-title">${escape(group.title)}</h2><div class="work-grid">${group.items.map(id => card(items.find(item => item.id === id), index++)).join('\n')}</div></section>`).join('\n');
+    const jumps = workGroups.map((group, i) => `<a href="/work/#work-${group.id}" data-work-section${i === 0 ? ' aria-current="location"' : ''}>${escape(group.title)}</a>`).join('');
+    const options = workGroups.map(group => `<option value="#work-${group.id}">${escape(group.title)}</option>`).join('');
+    return `<section id="portfolio" class="work-page" aria-labelledby="section-title"><header class="work-heading"><h1 id="section-title">Projects</h1></header><nav class="work-section-nav" aria-label="Project sections"><div class="work-section-links">${jumps}</div><div class="work-section-mobile"><label for="work-section-select">Jump to section</label><div class="work-section-control"><select id="work-section-select" data-work-section-select>${options}</select><button class="work-section-go" type="button" data-work-section-go aria-label="Jump to selected section">Go</button></div></div></nav><div class="gallery" id="gallery" data-section="work">${content}</div></section>`;
+  } else content = selected.map(card).join('\n');
+  const blogs = section === 'writing' ? `<nav class="writing-blogs" aria-label="Writing blogs"><svg class="heading-divider" viewBox="0 0 40 12" aria-hidden="true"><path d="M1 6h38"/></svg><span>Now: ${external('https://edatweets.substack.com/', 'Substack')}</span><span>Previously: ${external('https://paragraph.com/@edatweets', 'Paragraph')} · ${external('https://eda.hashnode.dev/', 'Hashnode')}</span></nav>` : '';
+  return `<section id="portfolio" aria-labelledby="section-title"><div class="gallery-heading${section === 'work' ? ' sr-only' : ''}"><div class="gallery-heading-main"><h1 id="section-title">${section === 'writing' ? 'Selected writing' : section === 'work' ? 'Projects' : 'Events'}</h1>${blogs}</div><span id="item-count" aria-hidden="true">${String(selected.length).padStart(2, '0')}</span></div><div class="gallery" id="gallery" data-section="${section}">${content}</div></section>`;
+}
+
+for (const page of pages) {
+  let content = ['home', 'experience', 'work-with-me'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
+  if (page.id === 'home') content = content.replace('{{homeProjects}}', homeProjects()).replace('{{latestWriting}}', latestWriting());
+  if (page.id === 'work-with-me') {
+    content = content.replace('{{serviceOptions}}', services.map(service => `<option value="${escape(service.name)}">${escape(service.name)}</option>`).join(''));
+    content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card"><h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p><ul role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
+    content = content.replace('{{serviceQuestions}}', questions.map(question => {
+      let answer = escape(question.answer);
+      if (question.contact) {
+        answer = answer.replace('Fill out the form below', '<a class="external-link" href="#project-enquiry" data-native-link>Fill out the form below</a>')
+          .replace('send me an email', '<a class="external-link" href="mailto:edakturk19@gmail.com">send me an email</a>');
+      }
+      return `<details class="service-question"><summary>${escape(question.question)}<svg class="faq-toggle" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></summary><div class="service-answer"><p>${answer}</p></div></details>`;
+    }).join('\n'));
+  }
+  const navigationPages = [...pages.filter(item => !['experience', 'home'].includes(item.id)), pages.find(item => item.id === 'home')];
+  const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === page.id ? ' aria-current="page"' : ''}><svg class="nav-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg><span>${item.label}</span></a>`).join('\n');
+  const values = {content, navigation, year:new Date().getUTCFullYear(), title:escape(page.title), description:escape(page.description), origin, canonical:`${origin}${page.path}`, siteName:escape(identity.name), socialImage:escape(`${origin}${social.image}`), socialAlt:escape(social.alt), socialWidth:social.width, socialHeight:social.height, structuredData:structuredData(page)};
+  const html = template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
+  const directory = new URL(`.${page.path}`, root);
+  await mkdir(directory, {recursive:true});
+  await writeFile(new URL('index.html', directory), html);
+}
+// Keep old Events URLs useful on both static hosting and GitHub Pages.
+await mkdir(new URL('events/', root), {recursive:true});
+await writeFile(new URL('events/index.html', root), `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talks &amp; workshops — Eda Akturk</title><meta name="robots" content="noindex">
+<link rel="canonical" href="${origin}/work/"><meta http-equiv="refresh" content="0;url=/work/#work-talks">
+</head><body><p>Talks and workshops are now part of <a href="/work/#work-talks">Projects</a>.</p></body></html>\n`);
+await writeFile(new URL('sitemap.xml', root), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(page => `  <url><loc>${origin}${page.path}</loc></url>`).join('\n')}\n</urlset>\n`);
+await writeFile(new URL('robots.txt', root), `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
+console.log(`Built ${pages.length} static pages in ${fileURLToPath(root)}`);

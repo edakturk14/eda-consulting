@@ -1,0 +1,12 @@
+{
+  "name": "eda-consulting",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test tests/*.test.cjs && python3 tests/check_html.py && python3 -m unittest discover -s tests -p 'test_*.py' && node --check gallery.js"
+  },
+  "engines": {
+    "node": "26.x"
+  }
+}
