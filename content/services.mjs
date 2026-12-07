@@ -1,6 +1,6 @@
 // The existing service copy feeds both the visible cards and structured data.
 export const services = [
-  {name:'Technical Content & Documentation', description:'Help developers and users understand your product.', examples:[
+  {name:'Technical Content & Documentation', description:"Help developers, partners, and users understand what you're building.", examples:[
     'Articles, tutorials, and newsletters', 'Sponsored deep dives and walkthroughs', 'Technical presentations',
   ]},
   {name:'Product Communications', description:'Introduce new products and features with clear messaging.', examples:[

@@ -8,9 +8,9 @@ test('services use the supplied introduction and exactly four cards with exact s
   const html = readFileSync(require.resolve('../work-with-me/index.html'), 'utf8');
   assert.match(html, /<p class="services-intro">Most teams don't have a technology problem, they have a translation problem\. I work with founders, ecosystems, and technical teams to make complicated technology clear, approachable, and easier to build with\.<\/p>/);
   const services = [...html.matchAll(/<article class="service-card">\s*<h3>(.*?)<\/h3>\s*<p class="service-summary">(.*?)<\/p>\s*<ul role="list">([\s\S]*?)<\/ul>\s*<\/article>/g)]
-    .map(([, title, summary, list]) => [title.replaceAll('&amp;', '&'), summary, [...list.matchAll(/<li>(.*?)<\/li>/g)].map(([, text]) => text.replace(/<[^>]*>/g, ''))]);
+    .map(([, title, summary, list]) => [title.replaceAll('&amp;', '&'), summary.replaceAll('&#39;', "'"), [...list.matchAll(/<li>(.*?)<\/li>/g)].map(([, text]) => text.replace(/<[^>]*>/g, ''))]);
   assert.deepEqual(services, [
-    ['Technical Content & Documentation', 'Help developers and users understand your product.', ['Articles, tutorials, and newsletters', 'Sponsored deep dives and walkthroughs', 'Technical presentations']],
+    ['Technical Content & Documentation', "Help developers, partners, and users understand what you're building.", ['Articles, tutorials, and newsletters', 'Sponsored deep dives and walkthroughs', 'Technical presentations']],
     ['Product Communications', 'Introduce new products and features with clear messaging.', ['Launch messaging and announcements', 'Feature explainers', 'Product demos']],
     ['Developer Experience', 'Make the path from signup to a working integration easier.', ['Onboarding reviews', 'Documentation and quickstarts', 'Code examples and sample projects']],
     ['Community & Growth', 'Help developers discover your product and build a community around it.', ['Developer outreach and community programs', 'Event and hackathon planning', 'Technical talks and workshops']]

@@ -4,7 +4,7 @@
 
 ## Services
 
-- [Technical Content & Documentation](https://www.edaakturk.com/work-with-me/#services-title): Help developers and users understand your product.
+- [Technical Content & Documentation](https://www.edaakturk.com/work-with-me/#services-title): Help developers, partners, and users understand what you're building.
 - [Product Communications](https://www.edaakturk.com/work-with-me/#services-title): Introduce new products and features with clear messaging.
 - [Developer Experience](https://www.edaakturk.com/work-with-me/#services-title): Make the path from signup to a working integration easier.
 - [Community & Growth](https://www.edaakturk.com/work-with-me/#services-title): Help developers discover your product and build a community around it.
