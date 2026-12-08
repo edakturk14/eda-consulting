@@ -17,7 +17,7 @@ test('About publishes the requested five-paragraph bio verbatim', () => {
   const [, about] = html.match(/<section class="home-background"[^>]*>([\s\S]*?)<\/section>/);
   const bio = [...about.matchAll(/<p>([^<]+)<\/p>/g)].map(([, paragraph]) => paragraph.replaceAll('&amp;', '&'));
   assert.deepEqual(bio, [
-    "Hey, I’m Eda! I'm the founder of Push to Prod Studio. started as a software developer and now help people understand and use technology. I work with founders and teams across content, developer experience, and community to make complicated technology clear and approachable.",
+    "Hey, I’m Eda! I'm the founder of Push to Prod Studio. I started as a software developer and now help people understand and use technology. I work with founders and teams across content, developer experience, and community to make complicated technology clear and approachable.",
     "I’ve worked with teams at Cisco and the World Bank Group. At the World Bank Group’s Technology & Innovation Lab, I worked on AI and blockchain projects.",
     "At BuidlGuidl, I co-created a 15-part video guide to building on Ethereum and helped launch BuidlGuidl Batches, where developers build applications together and contribute to open source. The program has since run 24 cohorts, with over 200 graduates.",
     "I later joined Hyperlane as its first developer relations hire. My work covered documentation, developer education, and product launches before expanding into product and partner engineering.",
