@@ -26,3 +26,11 @@ test('the shared home link exposes the studio name and a logo for each theme', (
     assert.match(wordmark, /class="brand-wordmark brand-wordmark-dark" src="\/assets\/logos\/push-to-prod-wordmark-light\.png\?/);
   }
 });
+
+test('every generated page credits Push to Prod Studio in its footer', () => {
+  const year = new Date().getUTCFullYear();
+  for (const page of ['index.html','work/index.html','writing/index.html','work-with-me/index.html','experience/index.html']) {
+    const html = readFileSync(page, 'utf8');
+    assert.ok(html.includes(`<p class="footer-credit">© ${year} Push to Prod Studio</p>`), page);
+  }
+});
