@@ -13,8 +13,8 @@ export const identity = {
   ],
 };
 export const social = {
-  image:'/assets/social/eda-akturk.png',
-  alt:'Eda Akturk. I make complicated technology easier to understand.',
+  image:'/assets/social/push-to-prod-wordmark.png',
+  alt:'Push to Prod Studio. I make complicated technology easier to understand.',
   width:1200,
   height:630,
 };

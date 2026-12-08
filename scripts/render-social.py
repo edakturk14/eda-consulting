@@ -15,7 +15,7 @@ def font(size):
 
 card = Image.new('RGB', (1200 * SCALE, 630 * SCALE), '#03030D')
 draw = ImageDraw.Draw(card)
-wordmark = Image.open(ROOT / 'assets/logos/eda-akturk-wordmark-ivory.png').convert('RGBA')
+wordmark = Image.open(ROOT / 'assets/logos/push-to-prod-wordmark-light.png').convert('RGBA')
 wordmark.thumbnail((600 * SCALE, 140 * SCALE), Image.Resampling.LANCZOS)
 headline = 'I make complicated technology easier to understand.'
 headline_font = font(27)
@@ -27,7 +27,7 @@ card.paste(wordmark, ((card.width - wordmark.width) // 2, top), wordmark)
 draw.text((card.width // 2, top + wordmark.height + gap), headline,
           font=headline_font, fill='#A2A6BD', anchor='mt')
 
-target = ROOT / 'assets/social/eda-akturk.png'
+target = ROOT / 'assets/social/push-to-prod-wordmark.png'
 target.parent.mkdir(exist_ok=True)
 card.resize((1200, 630), Image.Resampling.LANCZOS).save(target, optimize=True)
 print(target.relative_to(ROOT))
