@@ -20,6 +20,7 @@ test('each route has aligned search, sharing, canonical and linked page metadata
     const canonical = `${origin}${page.path}`;
     const title = decode(html.match(/<title>(.*?)<\/title>/)[1]);
     assert.equal(title, page.title);
+    if (page.id === 'home') assert.equal(title, 'Push to Prod Studio · Eda Akturk');
     assert.match(title, /Eda Akturk/);
     titles.add(title);
     descriptions.add(meta(html, 'description'));
@@ -125,8 +126,10 @@ test('the optional reading guide uses only current canonical pages and approved 
   assert.doesNotMatch(guide, /\/events\/|\/api\/|\.preview\.|vercel\.app/);
 });
 
-test('sharing asset is a real 1200 by 630 PNG', () => {
-  const image = fs.readFileSync(path.join(root, 'assets/social/eda-akturk.png'));
+test('sharing asset is a real 1200 by 630 PNG', async () => {
+  const {social} = await import('../content/seo.mjs');
+  assert.match(social.alt, /^Push to Prod Studio\./);
+  const image = fs.readFileSync(path.join(root, social.image));
   assert.equal(image.subarray(1, 4).toString(), 'PNG');
   assert.equal(image.readUInt32BE(16), 1200);
   assert.equal(image.readUInt32BE(20), 630);

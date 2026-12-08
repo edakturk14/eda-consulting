@@ -4,7 +4,7 @@ import {services, questions} from './services.mjs';
 export const identity = {
   name:'Eda Akturk',
   image:'/eda-akturk.jpeg',
-  description:'I help companies and organizations with technical content, education, product communications, and community growth.',
+  description:'Technical content, education, and community growth for companies and organizations.',
   profiles:[
     'https://x.com/edatweets_',
     'https://www.linkedin.com/in/eda-akturk-a9624b105/',
@@ -13,8 +13,8 @@ export const identity = {
   ],
 };
 export const social = {
-  image:'/assets/social/eda-akturk.png',
-  alt:'Eda Akturk. I make complicated technology easier to understand.',
+  image:'/assets/social/push-to-prod-wordmark.png',
+  alt:'Push to Prod Studio. I make complicated technology easier to understand.',
   width:1200,
   height:630,
 };
