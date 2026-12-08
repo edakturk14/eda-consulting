@@ -8,7 +8,7 @@ test('the homepage hero publishes the approved intro, headline and description',
   assert.match(html, /<p class="eyebrow">Push to Prod Studio, by Eda Akturk<\/p>\s*<h1 id="home-title">/);
   const [, heading] = html.match(/<h1 id="home-title">([^]*?)<\/h1>/);
   assert.equal(heading.replace(/<[^>]+>/g, ''), 'Making complicated technology easier to understand.');
-  assert.deepEqual([...heading.matchAll(/<em class="display-serif">([^<]+)<\/em>/g)].map(([, text]) => text), ['complicated technology', 'understand.']);
+  assert.equal(heading, '<span class="home-title-line">Making complicated technology</span> <span class="home-title-line">easier to understand.</span>');
   assert.match(html, /<\/h1>\s*<div class="bio">\s*<p>Technical content, education, and community growth for companies and organizations\.<\/p>/);
 });
 
