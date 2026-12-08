@@ -20,6 +20,7 @@ test('each route has aligned search, sharing, canonical and linked page metadata
     const canonical = `${origin}${page.path}`;
     const title = decode(html.match(/<title>(.*?)<\/title>/)[1]);
     assert.equal(title, page.title);
+    if (page.id === 'home') assert.equal(title, 'Push to Prod Studio · Eda Akturk');
     assert.match(title, /Eda Akturk/);
     titles.add(title);
     descriptions.add(meta(html, 'description'));

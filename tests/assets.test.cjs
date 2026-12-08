@@ -7,7 +7,7 @@ test('every generated page versions its stylesheets, scripts, brand images and i
   for (const page of ['index.html','work/index.html','writing/index.html','work-with-me/index.html','experience/index.html']) {
     const html = readFileSync(page, 'utf8');
     const assets = [...html.matchAll(/(?:src|href)="\/([^"?#]+\.(?:css|js|png|svg|ico))\?v=([a-f0-9]{12})"/g)];
-    for (const required of ['styles.css','gallery.js','navigation.js','motion.js','assets/logos/push-to-prod-wordmark.png','assets/logos/push-to-prod-wordmark-light.png','favicon.svg','favicon.ico','apple-touch-icon.png']) {
+    for (const required of ['styles.css','gallery.js','navigation.js','motion.js','assets/logos/push-to-prod-wordmark.png','assets/logos/push-to-prod-wordmark-light.png','favicon.svg','favicon.ico','favicon-16x16.png','favicon-32x32.png','apple-touch-icon.png']) {
       assert.ok(assets.some(([, path]) => path === required), `${page}: missing versioned ${required}`);
     }
     assert.doesNotMatch(html, /(?:src|href)="\/[^"?#]+\.(?:css|js)"/);
@@ -15,6 +15,14 @@ test('every generated page versions its stylesheets, scripts, brand images and i
       const expected = createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 12);
       assert.equal(version, expected, `${page}: stale cache version for ${path}`);
     }
+  }
+});
+
+test('the PNG favicon fallbacks and touch icon have the advertised dimensions', () => {
+  for (const [name, size] of [['favicon-16x16.png', 16], ['favicon-32x32.png', 32], ['apple-touch-icon.png', 180]]) {
+    const png = readFileSync(name);
+    assert.equal(png.toString('ascii', 12, 16), 'IHDR', name);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [size, size], name);
   }
 });
 
