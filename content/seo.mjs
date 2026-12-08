@@ -4,7 +4,7 @@ import {services, questions} from './services.mjs';
 export const identity = {
   name:'Eda Akturk',
   image:'/eda-akturk.jpeg',
-  description:'I help companies and organizations with technical content, education, product communications, and community growth.',
+  description:'Technical content, education, and community growth for companies and organizations.',
   profiles:[
     'https://x.com/edatweets_',
     'https://www.linkedin.com/in/eda-akturk-a9624b105/',

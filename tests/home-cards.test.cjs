@@ -3,12 +3,13 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const escape = s => s.replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-test('the homepage introduces Eda above the unchanged main heading', () => {
+test('the homepage hero publishes the approved intro, headline and description', () => {
   const html = readFileSync('index.html','utf8');
-  assert.match(html, /<p class="eyebrow">I'm Eda, founder of Push to Prod Studio\.<\/p>\s*<h1 id="home-title">/);
+  assert.match(html, /<p class="eyebrow">Push to Prod Studio, by Eda Akturk<\/p>\s*<h1 id="home-title">/);
   const [, heading] = html.match(/<h1 id="home-title">([^]*?)<\/h1>/);
-  assert.equal(heading.replace(/<[^>]+>/g, ''), 'I make complicated technology easier to understand.');
+  assert.equal(heading.replace(/<[^>]+>/g, ''), 'Making complicated technology easier to understand.');
   assert.deepEqual([...heading.matchAll(/<em class="display-serif">([^<]+)<\/em>/g)].map(([, text]) => text), ['complicated technology', 'understand.']);
+  assert.match(html, /<\/h1>\s*<div class="bio">\s*<p>Technical content, education, and community growth for companies and organizations\.<\/p>/);
 });
 
 test('About publishes the requested five-paragraph bio verbatim', () => {
