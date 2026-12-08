@@ -1,6 +1,6 @@
 # eda-consulting
 
-Eda Akturk’s standalone consulting website, based on the approved consulting preview. This is separate from the personal site at [edatweets.com](https://www.edatweets.com); deploying this project must not replace or change that site.
+Push to Prod Studio is Eda Akturk’s standalone consulting website, based on the approved consulting preview. This is separate from the personal site at [edatweets.com](https://www.edatweets.com); deploying this project must not replace or change that site.
 
 ## Local development
 
@@ -33,7 +33,7 @@ Commit the generated HTML after rebuilding. Keep the existing artwork and suppli
 
 ## Search and AI reading
 
-The build generates route-specific metadata, canonical URLs, linked Schema.org data, `robots.txt`, `sitemap.xml` and `llms.txt`. Service and FAQ markup reuse the visible service cards and answers; the service provider is Eda as a person, not a claimed physical business. The shared layout links to the small `llms.txt` guide, which reuses existing page descriptions, services and profile links. This is an optional reading aid, not a Google requirement or a guarantee of indexing, rankings, rich results or AI citations. Public pages are static HTML and the general robots rule allows search crawlers; no JavaScript is required to read the page content or FAQ answers.
+The build generates route-specific metadata, canonical URLs, linked Schema.org data, `robots.txt`, `sitemap.xml` and `llms.txt`. Push to Prod Studio is an `Organization` and service provider, separately linked to Eda’s unchanged `Person` identity; no physical location is claimed. Service and FAQ markup reuse the visible service cards and answers. The shared layout links to the small `llms.txt` guide, which reuses existing page descriptions, services and profile links. This is an optional reading aid, not a Google requirement or a guarantee of indexing, rankings, rich results or AI citations. Public pages are static HTML and the general robots rule allows search crawlers; no JavaScript is required to read the page content or FAQ answers.
 
 ## Separate deployment
 

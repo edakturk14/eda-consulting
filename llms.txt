@@ -1,4 +1,6 @@
-# Eda Akturk
+# Push to Prod Studio
+
+Eda Akturk
 
 > I help companies and organizations with technical content, education, product communications, and community growth.
 
@@ -11,11 +13,11 @@
 
 ## Pages
 
-- [Eda Akturk — Technical Content & Developer Relations Consultant](https://www.edaakturk.com/): Developer relations and technical content consulting for technical founders and teams: product education, developer onboarding, documentation and launches.
-- [Developer Relations & Engineering Experience — Eda Akturk](https://www.edaakturk.com/experience/): From engineering and enterprise technology to developer relations, product, and partner engineering. My experience at Hyperlane, BuidlGuidl, World Bank, Cisco, and GE.
-- [Developer Programs, Demos & Technical Talks — Eda Akturk](https://www.edaakturk.com/work/): Developer programs, product demos, technical talks, and workshops by Eda Akturk. Explore BuidlGuidl Batches, The Builder Show, Hyperlane, and more.
-- [Technical Writing & Developer Education — Eda Akturk](https://www.edaakturk.com/writing/): Technical explainers, tutorials, and writing about AI, crypto, marketing, and technology by Eda Akturk. Read selected work and subscribe on Substack.
-- [Technical Content & Developer Relations Consulting — Eda Akturk](https://www.edaakturk.com/work-with-me/): Work with Eda Akturk on technical content, developer relations, product launches, developer onboarding and technical training for developer tools and AI products.
+- [Push to Prod Studio — Technical Content & Developer Relations](https://www.edaakturk.com/): Developer relations and technical content consulting for technical founders and teams: product education, developer onboarding, documentation and launches.
+- [Developer Relations & Engineering Experience — Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/experience/): From engineering and enterprise technology to developer relations, product, and partner engineering. My experience at Hyperlane, BuidlGuidl, World Bank, Cisco, and GE.
+- [Developer Programs, Demos & Technical Talks — Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/work/): Developer programs, product demos, technical talks, and workshops by Eda Akturk. Explore BuidlGuidl Batches, The Builder Show, Hyperlane, and more.
+- [Technical Writing & Developer Education — Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/writing/): Technical explainers, tutorials, and writing about AI, crypto, marketing, and technology by Eda Akturk. Read selected work and subscribe on Substack.
+- [Technical Content & Developer Relations Consulting — Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/work-with-me/): Work with Eda Akturk on technical content, developer relations, product launches, developer onboarding and technical training for developer tools and AI products.
 
 ## Profiles
 

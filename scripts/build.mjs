@@ -3,9 +3,9 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {items, workGroups} from '../content/gallery.mjs';
 import {featuredWriting, featuredIDs, archiveWriting, subscriptionURL, writingFilter} from '../content/writing.mjs';
-import {origin, pages} from '../content/site.mjs';
+import {origin, pages, brand} from '../content/site.mjs';
 import {services, questions} from '../content/services.mjs';
-import {identity, social, structuredData, llmsText} from '../content/seo.mjs';
+import {social, structuredData, llmsText} from '../content/seo.mjs';
 import {loadThumbnails, imageSizes} from './thumbnails.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -126,7 +126,7 @@ for (const page of pages) {
   }
   const navigationPages = [...pages.filter(item => !['experience', 'home'].includes(item.id)), pages.find(item => item.id === 'home')];
   const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === page.id ? ' aria-current="page"' : ''}><svg class="nav-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg><span>${item.label}</span></a>`).join('\n');
-  const values = {content, navigation, year:new Date().getUTCFullYear(), title:escape(page.title), description:escape(page.description), origin, canonical:`${origin}${page.path}`, siteName:escape(identity.name), socialImage:escape(`${origin}${social.image}`), socialAlt:escape(social.alt), socialWidth:social.width, socialHeight:social.height, structuredData:structuredData(page)};
+  const values = {content, navigation, year:new Date().getUTCFullYear(), title:escape(page.title), description:escape(page.description), origin, canonical:`${origin}${page.path}`, siteName:escape(brand.name), socialImage:escape(`${origin}${social.image}`), socialAlt:escape(social.alt), socialWidth:social.width, socialHeight:social.height, structuredData:structuredData(page)};
   const html = template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
   const directory = new URL(`.${page.path}`, root);
   await mkdir(directory, {recursive:true});

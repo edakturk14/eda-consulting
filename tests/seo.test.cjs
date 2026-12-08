@@ -11,7 +11,7 @@ const graph = html => JSON.parse(html.match(/<script type="application\/ld\+json
 const meta = (html, field) => decode(html.match(new RegExp(`<meta (?:name|property)="${field}" content="([^"]*)"`))[1]);
 
 test('each route has aligned search, sharing, canonical and linked page metadata', async () => {
-  const {origin, pages} = await import('../content/site.mjs');
+  const {origin, pages, brand} = await import('../content/site.mjs');
   const {social} = await import('../content/seo.mjs');
   const titles = new Set();
   const descriptions = new Set();
@@ -20,7 +20,7 @@ test('each route has aligned search, sharing, canonical and linked page metadata
     const canonical = `${origin}${page.path}`;
     const title = decode(html.match(/<title>(.*?)<\/title>/)[1]);
     assert.equal(title, page.title);
-    assert.match(title, /Eda Akturk/);
+    assert.ok(title.includes(brand.name));
     titles.add(title);
     descriptions.add(meta(html, 'description'));
     assert.equal(meta(html, 'description'), page.description);
@@ -30,7 +30,9 @@ test('each route has aligned search, sharing, canonical and linked page metadata
     assert.equal(meta(html, 'twitter:description'), page.description);
     assert.equal(meta(html, 'og:url'), canonical);
     assert.ok(html.includes(`<link rel="canonical" href="${canonical}"`));
-    assert.equal(meta(html, 'og:site_name'), 'Eda Akturk');
+    assert.equal(meta(html, 'og:site_name'), brand.name);
+    assert.ok(html.includes(`aria-label="${brand.name} — Home"`));
+    assert.match(html, /class="footer-credit">© \d{4} Push to Prod Studio<\/p>/);
     assert.equal(meta(html, 'twitter:card'), 'summary_large_image');
     assert.equal(meta(html, 'og:image'), `${origin}${social.image}`);
     assert.equal(meta(html, 'twitter:image'), `${origin}${social.image}`);
@@ -46,7 +48,13 @@ test('each route has aligned search, sharing, canonical and linked page metadata
     const website = graph(html).find(node => node['@type'] === 'WebSite');
     const person = graph(html).find(node => node['@type'] === 'Person');
     assert.equal(website['@id'], webpage.isPartOf['@id']);
-    assert.equal(website.publisher['@id'], person['@id']);
+    const organization = graph(html).find(node => node['@type'] === 'Organization');
+    assert.equal(organization.name, brand.name);
+    assert.equal(organization.url, `${origin}/`);
+    assert.equal(website.name, brand.name);
+    assert.equal(website.publisher['@id'], organization['@id']);
+    assert.equal(person.affiliation['@id'], organization['@id']);
+    assert.notEqual(organization['@id'], person['@id']);
     assert.equal(webpage.about['@id'], person['@id']);
     assert.equal(person.url, `${origin}/`);
     assert.equal(person.mainEntityOfPage['@id'], `${origin}/#webpage`);
@@ -61,13 +69,16 @@ test('identity and service data describe the visible person and existing service
   const html = read('work-with-me/index.html');
   const visible = decode(html.slice(html.indexOf('<main')));
   const person = graph(home).find(node => node['@type'] === 'Person');
+  const organization = graph(html).find(node => node['@type'] === 'Organization');
   const business = graph(html).find(node => node['@type'] === 'Service');
   assert.equal(person.name, 'Eda Akturk');
   assert.ok(person.sameAs.every(url => home.includes(url)));
   assert.ok(!('worksFor' in person));
   assert.ok(!('aggregateRating' in business));
   assert.ok(!('address' in business));
-  assert.equal(business.provider['@id'], person['@id']);
+  assert.equal(business.name, organization.name);
+  assert.equal(business.provider['@id'], organization['@id']);
+  assert.ok(!('address' in organization));
   assert.deepEqual(business.serviceType, services.map(service => service.name));
   assert.ok(!graph(html).some(node => node['@type'] === 'ProfessionalService'), 'No physical business is implied');
   const offers = business.hasOfferCatalog.itemListElement;
@@ -76,7 +87,7 @@ test('identity and service data describe the visible person and existing service
     assert.equal(service.name, services[index].name);
     assert.ok(visible.includes(`<h3>${service.name}</h3>`));
     assert.ok(visible.includes(service.description));
-    assert.equal(service.provider['@id'], person['@id']);
+    assert.equal(service.provider['@id'], organization['@id']);
     assert.ok(!('price' in offers[index]));
     for (const example of services[index].examples) assert.ok(visible.includes(`<li>${example}</li>`));
   }
@@ -104,11 +115,11 @@ test('identity and service data describe the visible person and existing service
 });
 
 test('the optional reading guide uses only current canonical pages and approved descriptions', async () => {
-  const {origin, pages} = await import('../content/site.mjs');
+  const {origin, pages, brand} = await import('../content/site.mjs');
   const {identity} = await import('../content/seo.mjs');
   const {services} = await import('../content/services.mjs');
   const guide = read('llms.txt');
-  assert.ok(guide.startsWith(`# ${identity.name}\n\n> ${identity.description}\n`));
+  assert.ok(guide.startsWith(`# ${brand.name}\n\n${identity.name}\n\n> ${identity.description}\n`));
   assert.ok(decode(read('index.html').split('<main')[1]).includes(identity.description));
   for (const service of services) assert.ok(guide.includes(`- [${service.name}](${origin}/work-with-me/#services-title): ${service.description}\n`));
   const entries = guide.split('\n').filter(line => line.startsWith('- '));
