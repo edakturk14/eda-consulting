@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Push to Prod Studio">
-  <rect width="64" height="64" fill="#000000"/>
-  <text x="32" y="47" text-anchor="middle" font-family="Arial,sans-serif" font-size="44" font-weight="600" fill="#EAE7DF">P</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-label="Push to Prod Studio">
+  <rect width="16" height="16" rx="3" fill="#F7EEE5"/>
+  <path d="M4.7 11.3 11.3 4.7M5.8 4.7h5.5v5.5" fill="none" stroke="#5A001B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
