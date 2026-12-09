@@ -39,7 +39,7 @@ The build generates route-specific metadata, canonical URLs, linked Schema.org d
 
 This repository is connected to the separate [Vercel project `eda-consulting`](https://vercel.com/edakturk14s-projects/eda-consulting), using the `main` branch of `edakturk14/eda-consulting`. Its intended domain is `www.edaakturk.com`, with `edaakturk.com` redirecting there. Keep `edatweets.com`, `www.edatweets.com`, `eda-akturk.com` and the personal website’s existing Vercel project unchanged.
 
-Use `npm run build` as the build command and the repository root as the static output. The Node function in `api/contact.mjs` handles `/api/contact` on Vercel. The `origin` in `content/site.mjs` is `https://www.edaakturk.com`; canonical tags, sitemap, robots.txt, sharing metadata and production-only analytics follow that single origin. Configure and verify the new deployment before moving the two consulting-domain hostnames; no other domain or DNS record needs to move.
+Use `npm run build` as the build command and the repository root as the static output. The Node function in `api/contact.mjs` handles `/api/contact` on Vercel. The `origin` in `content/site.mjs` is `https://www.edaakturk.com`; canonical tags, sitemap, robots.txt and sharing metadata follow that single origin. Production-only analytics also loads on `https://pushtoprod.studio`. Configure and verify the new deployment before moving the two consulting-domain hostnames; no other domain or DNS record needs to move.
 
 ## Contact form
 
