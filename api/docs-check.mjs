@@ -519,7 +519,7 @@ function analyzeMarkdown(markdown, baseUrl = '') {
 
   for (const line of lines) {
     if (!inFence) {
-      const openMatch = line.match(/^\s{0,3}(`{3,}|~{3,})([^\n]*)$/);
+      const openMatch = line.match(/^\s*(?:>\s*)*(`{3,}|~{3,})([^\n]*)$/);
       if (openMatch) {
         const marker = openMatch[1];
         const info = openMatch[2].trim();
@@ -546,7 +546,7 @@ function analyzeMarkdown(markdown, baseUrl = '') {
         links.push({text: match[1].trim(), href, resolved});
       }
     } else {
-      const closePattern = new RegExp(`^\\s{0,3}${fenceChar}{${fenceLen},}\\s*$`);
+      const closePattern = new RegExp(`^\\s*(?:>\\s*)*${fenceChar}{${fenceLen},}\\s*$`);
       if (closePattern.test(line)) {
         const body = fenceLines.join('\n').trim();
         if (body.length >= 10) {
