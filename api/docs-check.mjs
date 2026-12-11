@@ -513,29 +513,42 @@ function classifyCodeCommands(codeBlocks) {
   };
 }
 
+function robotsRuleMatches(pattern, pathToCheck) {
+  if (!pattern) return false;
+  const anchored = pattern.endsWith('$');
+  const body = anchored ? pattern.slice(0, -1) : pattern;
+  const escaped = body.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+  const regex = new RegExp(`^${escaped}${anchored ? '$' : ''}`);
+  return regex.test(pathToCheck);
+}
+
 function parseRobotsTxt(text, targetPath) {
   const lines = String(text || '').split(/\r?\n/);
   const groups = new Map();
   let currentAgents = [];
+  let sawRuleInGroup = false;
   const sitemaps = [];
 
   for (const rawLine of lines) {
     const line = rawLine.replace(/#.*$/, '').trim();
-    if (!line) {
-      currentAgents = [];
-      continue;
-    }
+    if (!line) continue;
     const colon = line.indexOf(':');
     if (colon === -1) continue;
     const key = line.slice(0, colon).trim().toLowerCase();
     const value = line.slice(colon + 1).trim();
     if (key === 'user-agent') {
       const agent = value.toLowerCase();
-      currentAgents.push(agent);
+      if (sawRuleInGroup) {
+        currentAgents = [];
+        sawRuleInGroup = false;
+      }
+      if (!currentAgents.includes(agent)) currentAgents.push(agent);
       if (!groups.has(agent)) groups.set(agent, {disallow: [], allow: []});
     } else if (key === 'disallow' && currentAgents.length) {
+      sawRuleInGroup = true;
       for (const agent of currentAgents) groups.get(agent).disallow.push(value);
     } else if (key === 'allow' && currentAgents.length) {
+      sawRuleInGroup = true;
       for (const agent of currentAgents) groups.get(agent).allow.push(value);
     } else if (key === 'sitemap' && value) {
       sitemaps.push(value);
@@ -548,14 +561,12 @@ function parseRobotsTxt(text, targetPath) {
     let bestAllow = -1;
     let bestDisallow = -1;
     for (const rule of rules.allow) {
-      if (rule && pathToCheck.startsWith(rule.replace(/\*.*$/, ''))) {
+      if (rule && robotsRuleMatches(rule, pathToCheck)) {
         bestAllow = Math.max(bestAllow, rule.length);
       }
     }
     for (const rule of rules.disallow) {
-      if (!rule) continue;
-      const prefix = rule.replace(/\*.*$/, '');
-      if (prefix === '/' || pathToCheck.startsWith(prefix)) {
+      if (rule && robotsRuleMatches(rule, pathToCheck)) {
         bestDisallow = Math.max(bestDisallow, rule.length);
       }
     }
