@@ -1,10 +1,13 @@
 // Change this one origin and rebuild when moving domains. Keep internal links relative to the host.
 export const origin = 'https://www.edaakturk.com';
-export const brand = {name:'Push to Prod Studio'};
+export const studio = {
+  name:'Push to Prod Studio',
+  description:'We help technical teams explain their products, reach developers, and grow through technical content, developer education, and community programs.',
+};
 export const pages = [
-  {id:'home', path:'/', navHref:'/#about', label:'About me', title:'Push to Prod Studio · Eda Akturk', description:'Developer relations and technical content consulting for technical founders and teams: product education, developer onboarding, documentation and launches.'},
-  {id:'experience', path:'/experience/', label:'Experience', title:'Developer Relations & Engineering Experience — Eda Akturk', description:'From engineering and enterprise technology to developer relations, product, and partner engineering. My experience at Hyperlane, BuidlGuidl, World Bank, Cisco, and GE.'},
-  {id:'work', path:'/work/', label:'Projects', title:'Developer Programs, Demos & Technical Talks — Eda Akturk', description:'Developer programs, product demos, technical talks, and workshops by Eda Akturk. Explore BuidlGuidl Batches, The Builder Show, Hyperlane, and more.'},
-  {id:'writing', path:'/writing/', label:'Writing', title:'Technical Writing & Developer Education — Eda Akturk', description:'Technical explainers, tutorials, and writing about AI, crypto, marketing, and technology by Eda Akturk. Read selected work and subscribe on Substack.'},
-  {id:'work-with-me', path:'/work-with-me/', label:'Work with me', title:'Technical Content & Developer Relations Consulting — Eda Akturk', description:'Work with Eda Akturk on technical content, developer relations, product launches, developer onboarding and technical training for developer tools and AI products.'},
-].map(page => page.id === 'home' ? page : {...page, title:`${page.title} | ${brand.name}`});
+  {id:'home', path:'/', navHref:'/#about', label:'About', title:studio.name, description:studio.description},
+  {id:'experience', path:'/experience/', label:'Experience', title:'Eda Akturk’s Experience | Push to Prod Studio', description:'Explore the work of our founder, Eda Akturk, at Hyperlane, BuidlGuidl, the World Bank Group, Cisco, and GE.'},
+  {id:'work', path:'/work/', label:'Projects', title:'Developer Programs, Demos & Talks | Push to Prod Studio', description:'Explore developer programs, product demos, talks, and workshops by our founder, Eda Akturk, including BuidlGuidl Batches, The Builder Show, and work at Hyperlane.'},
+  {id:'writing', path:'/writing/', label:'Writing', title:'Writing by Eda Akturk | Push to Prod Studio', description:'Read articles and tutorials about AI, crypto, marketing, and technology by Eda Akturk. Browse selected writing and subscribe on Substack.'},
+  {id:'work-with-me', path:'/work-with-us/', label:'Work with us', title:'Work with us | Push to Prod Studio', description:'Work with Push to Prod Studio on technical content, developer relations, product launches, developer onboarding, and hands-on training.'},
+];

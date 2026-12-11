@@ -17,7 +17,7 @@ card = Image.new('RGB', (1200 * SCALE, 630 * SCALE), '#03030D')
 draw = ImageDraw.Draw(card)
 wordmark = Image.open(ROOT / 'assets/logos/push-to-prod-wordmark-light.png').convert('RGBA')
 wordmark.thumbnail((600 * SCALE, 140 * SCALE), Image.Resampling.LANCZOS)
-headline = 'I make complicated technology easier to understand.'
+headline = 'Making complicated technology easier to understand.'
 headline_font = font(27)
 headline_box = draw.textbbox((0, 0), headline, font=headline_font, anchor='lt')
 gap = 40 * SCALE

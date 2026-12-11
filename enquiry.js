@@ -21,7 +21,7 @@
       button.textContent = 'Sending…';
       form.setAttribute('aria-busy', 'true');
       error.hidden = true;
-      let feedback = 'Your message couldn’t be sent. Please try again or email me directly.';
+      let feedback = 'Your message couldn’t be sent. Please try again or email us directly.';
       const request = new AbortController();
       const cancel = () => request.abort();
       signal.addEventListener('abort', cancel, {once:true});
@@ -51,9 +51,9 @@
       } catch (failure) {
         if (signal.aborted) return;
         error.textContent = failure.name === 'AbortError' || failure.name === 'TimeoutError'
-          ? 'The request timed out. Please try again or email me directly.'
+          ? 'The request timed out. Please try again or email us directly.'
           : failure.message === 'Failed to fetch' || failure instanceof TypeError
-            ? 'Your message couldn’t be sent. Please check your connection or email me directly.'
+            ? 'Your message couldn’t be sent. Please check your connection or email us directly.'
             : feedback;
         error.hidden = false;
         error.focus();

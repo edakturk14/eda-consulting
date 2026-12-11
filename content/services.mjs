@@ -16,12 +16,12 @@ export const services = [
 
 // Approved service FAQ copy, without prices or claims about current clients.
 export const questions = [
-  {question:'Who do you work with?', answer:'I support teams building technical products, including developer tools and AI products, as well as organizations that need internal technical training. The focus is on helping people understand and use technology, not on a particular industry or company stage.'},
-  {question:'What can I hire you for?', answer:'I offer external developer relations and technical education support, including product launches, developer onboarding, community programs, event and hackathon strategy, documentation reviews, and growth. I can also help explain a technical product through content or presentations, and support internal training through workshops and hands-on sessions that help your team learn new tools.'},
-  {question:'What kind of content do you create?', answer:'Articles, tutorials, newsletters, demo videos, and slide decks for talks, pitches, or internal training. I explain technical concepts in clear, accurate materials tailored to the audience, whether that’s developers, product users, or an internal team.'},
-  {question:'Can you help with event strategies such as meetups and hackathons?', answer:'Yes. I can help with strategy and execution: which meetups and hackathons to focus on, where to take part, what to bring, and what to measure. That includes following up with the developers you meet, not just a one-off event. I’ve run developer programs and bounties before, so I can help you plan your own.'},
-  {question:'What does a typical engagement look like?', answer:'Either a one-off project, like a launch or a docs review, or ongoing monthly work as your outside developer relations person. We start with a short call, then I send you a scope and timeline.'},
-  {question:'What do you need from us to start?', answer:'Access to the product, the docs and one point person.'},
-  {question:'Can you work with our existing team?', answer:'Yes, alongside your engineering, marketing, or product teams.'},
-  {question:'How do we get started?', answer:'Fill out the form below or send me an email.', contact:true},
+  {question:'Who do you work with?', answer:'Push to Prod Studio works with teams building technical products, including developer tools and AI software. We also run hands-on training for organizations introducing new tools to their teams.'},
+  {question:'What can we hire you for?', answer:'We can help you launch a product, improve your docs and onboarding, or grow your developer community. We also create technical content and run workshops, hackathons, and developer programs.'},
+  {question:'What kind of content do you create?', answer:'We write articles, tutorials, and newsletters. We also make demo videos and slide decks for product launches, talks, and internal training.'},
+  {question:'Can you help us plan meetups and hackathons?', answer:'Yes. We help you choose which events to join or host, plan demos and workshops, and design hackathon challenges and bounties. We also help you follow up with developers and track what they build.'},
+  {question:'What does a typical engagement look like?', answer:'You can hire us for a single project, like a launch or a docs review, or work with us each month. We start with a short call and send you a proposal with the scope and timeline.'},
+  {question:'What do you need from us to start?', answer:'We usually need access to your product and docs, plus someone on your team we can go to with questions.'},
+  {question:'Can you work with our existing team?', answer:'Yes. We work directly with engineering, product, and marketing teams.'},
+  {question:'How do we get started?', answer:'Fill out the form below or email us.', contact:true},
 ];

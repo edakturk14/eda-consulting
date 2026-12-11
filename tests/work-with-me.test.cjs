@@ -5,8 +5,8 @@ const {runInNewContext} = require('node:vm');
 const source = readFileSync(require.resolve('../work-with-me.js'), 'utf8');
 
 test('services use the supplied introduction and exactly four cards with exact summaries and deliverables', () => {
-  const html = readFileSync(require.resolve('../work-with-me/index.html'), 'utf8');
-  assert.match(html, /<p class="services-intro">I create technical content, educational resources, and developer programs that help people understand and use technology\.<\/p>/);
+  const html = readFileSync(require.resolve('../work-with-us/index.html'), 'utf8');
+  assert.match(html, /<p class="services-intro">Technical content, educational resources, and developer programs that help people understand and use your product\.<\/p>/);
   const services = [...html.matchAll(/<article class="service-card">\s*<h3>(.*?)<\/h3>\s*<p class="service-summary">(.*?)<\/p>\s*<ul role="list">([\s\S]*?)<\/ul>\s*<\/article>/g)]
     .map(([, title, summary, list]) => [title.replaceAll('&amp;', '&'), summary.replaceAll('&#39;', "'"), [...list.matchAll(/<li>(.*?)<\/li>/g)].map(([, text]) => text.replace(/<[^>]*>/g, ''))]);
   assert.deepEqual(services, [
@@ -20,8 +20,8 @@ test('services use the supplied introduction and exactly four cards with exact s
   assert.doesNotMatch(section, /Also available|Onboarding Flow Design|Content that resonates with developers|I help decide what’s worth creating|Reviewing the path from signup|Identifying where to focus/);
 });
 
-test('Work with me jumps past the services and testimonials to an enquiry form with a visible email fallback', () => {
-  for (const path of ['../content/work-with-me.html', '../work-with-me/index.html']) {
+test('Work with us jumps past the services and testimonials to an enquiry form with a visible email fallback', () => {
+  for (const path of ['../content/work-with-me.html', '../work-with-us/index.html']) {
     const html = readFileSync(require.resolve(path), 'utf8');
     const sections = ['class="services-header"', 'class="services-grid"', 'class="services-invitation"', 'class="testimonials"', 'id="project-enquiry"'];
     const positions = sections.map(section => html.indexOf(section));
@@ -32,7 +32,7 @@ test('Work with me jumps past the services and testimonials to an enquiry form w
     assert.match(html, /href="#project-enquiry" data-native-link>Send a message<\/a>/);
     assert.equal([...html.matchAll(/id="project-enquiry"/g)].length, 1, 'Replace the existing enquiry instead of duplicating it');
     assert.match(html, /<section[^>]*id="project-enquiry"[^>]*tabindex="-1"/);
-    assert.match(html, /<h3 id="contact-title" data-enquiry-prompt>Let’s discuss your project<\/h3>\s*<p data-enquiry-prompt>Tell me what you’re building, where you need help, and any timeline you have in mind\.<\/p>\s*<form/);
+    assert.match(html, /<h3 id="contact-title" data-enquiry-prompt>Let’s discuss your project<\/h3>\s*<form/);
     assert.match(html, /<form[^>]+action="\/api\/contact" method="post"/);
     for (const name of ['name', 'email', 'company', 'service', 'timeline', 'message']) {
       assert.match(html, new RegExp(`<label for="enquiry-${name}">`));
@@ -51,7 +51,7 @@ test('Work with me jumps past the services and testimonials to an enquiry form w
 
 test('enquiry service options are generated from the same source as the service cards', async () => {
   const {services} = await import('../content/services.mjs');
-  const html = readFileSync(require.resolve('../work-with-me/index.html'), 'utf8');
+  const html = readFileSync(require.resolve('../work-with-us/index.html'), 'utf8');
   const select = html.match(/<select id="enquiry-service"[^>]*>([\s\S]*?)<\/select>/)[1];
   const options = [...select.matchAll(/<option value="([^"]*)">/g)].map(([, value]) => value.replaceAll('&amp;', '&'));
   assert.deepEqual(options, ['', ...services.map(service => service.name), 'Something else']);

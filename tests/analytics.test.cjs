@@ -36,13 +36,19 @@ test('local and preview visits do not initialize tracking', () => {
   assert.equal(load('https://www.edatweets.com', null).scripts.length, 0);
 });
 
+test('analytics also loads on pushtoprod.studio without changing the canonical origin', () => {
+  const {scripts} = load('https://pushtoprod.studio', 'https://www.edaakturk.com/work/');
+  assert.equal(scripts.length, 1);
+  assert.equal(scripts[0].src, '/_vercel/insights/script.js');
+});
+
 test('tracking follows a future canonical domain change', () => {
   assert.equal(load('https://edaakturk.com', 'https://edaakturk.com/work/').scripts.length, 1);
   assert.equal(load('https://www.edatweets.com', 'https://edaakturk.com/work/').scripts.length, 0);
 });
 
 test('every generated page includes the analytics loader', () => {
-  for (const page of ['index.html', 'experience/index.html', 'work/index.html', 'writing/index.html', 'work-with-me/index.html']) {
+  for (const page of ['index.html', 'experience/index.html', 'work/index.html', 'writing/index.html', 'work-with-us/index.html']) {
     assert.match(readFileSync(require('node:path').join(__dirname, '..', page), 'utf8'), /<script src="\/analytics\.js\?v=[a-f0-9]{12}" defer><\/script>/);
   }
 });

@@ -1,25 +1,23 @@
 # Push to Prod Studio
 
-Eda Akturk
-
-> Technical content, education, and community growth for companies and organizations.
+> We help technical teams explain their products, reach developers, and grow through technical content, developer education, and community programs.
 
 ## Services
 
-- [Technical Content & Education](https://www.edaakturk.com/work-with-me/#services-title): Help technical and non-technical audiences understand complex technology.
-- [Product Communications](https://www.edaakturk.com/work-with-me/#services-title): Introduce new products and features with clear messaging.
-- [Developer Experience](https://www.edaakturk.com/work-with-me/#services-title): Make the path from signup to a working integration easier.
-- [Community & Growth](https://www.edaakturk.com/work-with-me/#services-title): Help developers discover your product and build a community around it.
+- [Technical Content & Education](https://www.edaakturk.com/work-with-us/#services-title): Help technical and non-technical audiences understand complex technology.
+- [Product Communications](https://www.edaakturk.com/work-with-us/#services-title): Introduce new products and features with clear messaging.
+- [Developer Experience](https://www.edaakturk.com/work-with-us/#services-title): Make the path from signup to a working integration easier.
+- [Community & Growth](https://www.edaakturk.com/work-with-us/#services-title): Help developers discover your product and build a community around it.
 
 ## Pages
 
-- [Push to Prod Studio · Eda Akturk](https://www.edaakturk.com/): Developer relations and technical content consulting for technical founders and teams: product education, developer onboarding, documentation and launches.
-- [Developer Relations & Engineering Experience — Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/experience/): From engineering and enterprise technology to developer relations, product, and partner engineering. My experience at Hyperlane, BuidlGuidl, World Bank, Cisco, and GE.
-- [Developer Programs, Demos & Technical Talks — Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/work/): Developer programs, product demos, technical talks, and workshops by Eda Akturk. Explore BuidlGuidl Batches, The Builder Show, Hyperlane, and more.
-- [Technical Writing & Developer Education — Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/writing/): Technical explainers, tutorials, and writing about AI, crypto, marketing, and technology by Eda Akturk. Read selected work and subscribe on Substack.
-- [Technical Content & Developer Relations Consulting — Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/work-with-me/): Work with Eda Akturk on technical content, developer relations, product launches, developer onboarding and technical training for developer tools and AI products.
+- [Push to Prod Studio](https://www.edaakturk.com/): We help technical teams explain their products, reach developers, and grow through technical content, developer education, and community programs.
+- [Eda Akturk’s Experience | Push to Prod Studio](https://www.edaakturk.com/experience/): Explore the work of our founder, Eda Akturk, at Hyperlane, BuidlGuidl, the World Bank Group, Cisco, and GE.
+- [Developer Programs, Demos & Talks | Push to Prod Studio](https://www.edaakturk.com/work/): Explore developer programs, product demos, talks, and workshops by our founder, Eda Akturk, including BuidlGuidl Batches, The Builder Show, and work at Hyperlane.
+- [Writing by Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/writing/): Read articles and tutorials about AI, crypto, marketing, and technology by Eda Akturk. Browse selected writing and subscribe on Substack.
+- [Work with us | Push to Prod Studio](https://www.edaakturk.com/work-with-us/): Work with Push to Prod Studio on technical content, developer relations, product launches, developer onboarding, and hands-on training.
 
-## Profiles
+## Founder profiles (Eda Akturk)
 
 - [x.com](https://x.com/edatweets_)
 - [www.linkedin.com](https://www.linkedin.com/in/eda-akturk-a9624b105/)

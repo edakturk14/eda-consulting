@@ -64,7 +64,7 @@ export function createContactHandler({env = process.env, fetch:send = globalThis
     if (typeof body.submissionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.submissionId)) return json(response, 400, {ok:false, error:'Please reload the form and try again.'});
     if (Object.keys(errors).length) return json(response, 400, {ok:false, error:'Please check the highlighted fields.', errors});
     const from = env.RESEND_FROM_EMAIL || (env.VERCEL_ENV !== 'production' ? 'Eda Akturk website <onboarding@resend.dev>' : '');
-    if (!env.RESEND_API_KEY || !from) return json(response, 503, {ok:false, error:'The form is temporarily unavailable. Please email me directly.'});
+    if (!env.RESEND_API_KEY || !from) return json(response, 503, {ok:false, error:'The form is temporarily unavailable. Please email us directly.'});
     const timestamp = now();
     for (const [key, entry] of attempts) if (entry.expires <= timestamp) attempts.delete(key);
     // Vercel supplies the client IP; do not trust forwarded headers locally.
@@ -73,7 +73,7 @@ export function createContactHandler({env = process.env, fetch:send = globalThis
     const entry = attempts.get(key) || {count:0, expires:timestamp + windowMs};
     if (entry.count >= 5 || (!attempts.has(key) && attempts.size >= 10000)) {
       response.setHeader('Retry-After', String(Math.max(1, Math.ceil((entry.expires - timestamp) / 1000))));
-      return json(response, 429, {ok:false, error:'Too many messages. Please try again in 15 minutes or email me directly.'});
+      return json(response, 429, {ok:false, error:'Too many messages. Please try again in 15 minutes or email us directly.'});
     }
     entry.count++;
     attempts.set(key, entry);
@@ -85,12 +85,12 @@ export function createContactHandler({env = process.env, fetch:send = globalThis
         body:JSON.stringify({from, to:[recipient], reply_to:fields.email, subject:`Website enquiry: ${fields.service}`, text:`Name: ${fields.name}\nEmail: ${fields.email}\nCompany: ${fields.company}\nWhat you need: ${fields.service}\nTimeline: ${fields.timeline || 'Not supplied'}\n\nMessage:\n${fields.message}`}),
         signal:AbortSignal.timeout(10000)
       });
-      if (!result.ok) return json(response, 502, {ok:false, error:'Your message couldn’t be sent. Please try again or email me directly.'});
+      if (!result.ok) return json(response, 502, {ok:false, error:'Your message couldn’t be sent. Please try again or email us directly.'});
       const receipt = await result.json();
       if (typeof receipt.id !== 'string' || !receipt.id) throw new Error('Missing email receipt');
       return json(response, 200, {ok:true});
     } catch {
-      return json(response, 502, {ok:false, error:'Your message couldn’t be sent. Please try again or email me directly.'});
+      return json(response, 502, {ok:false, error:'Your message couldn’t be sent. Please try again or email us directly.'});
     }
   };
 }

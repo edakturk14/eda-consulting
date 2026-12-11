@@ -1,5 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    { "source": "/work-with-me", "destination": "/work-with-us/", "permanent": true },
+    { "source": "/work-with-me/", "destination": "/work-with-us/", "permanent": true }
+  ],
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "."

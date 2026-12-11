@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {items, workGroups} from '../content/gallery.mjs';
 import {featuredWriting, featuredIDs, archiveWriting, subscriptionURL, writingFilter} from '../content/writing.mjs';
-import {origin, pages, brand} from '../content/site.mjs';
+import {origin, pages, studio} from '../content/site.mjs';
 import {services, questions} from '../content/services.mjs';
 import {social, structuredData, llmsText} from '../content/seo.mjs';
 import {loadThumbnails, imageSizes} from './thumbnails.mjs';
@@ -119,19 +119,28 @@ for (const page of pages) {
       let answer = escape(question.answer);
       if (question.contact) {
         answer = answer.replace('Fill out the form below', '<a class="external-link" href="#project-enquiry" data-native-link>Fill out the form below</a>')
-          .replace('send me an email', '<a class="external-link" href="mailto:edakturk19@gmail.com">send me an email</a>');
+          .replace('email us', '<a class="external-link" href="mailto:edakturk19@gmail.com">email us</a>');
       }
       return `<details class="service-question"><summary>${escape(question.question)}<svg class="faq-toggle" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></summary><div class="service-answer"><p>${answer}</p></div></details>`;
     }).join('\n'));
   }
   const navigationPages = [...pages.filter(item => !['experience', 'home'].includes(item.id)), pages.find(item => item.id === 'home')];
   const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === page.id ? ' aria-current="page"' : ''}><svg class="nav-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg><span>${item.label}</span></a>`).join('\n');
-  const values = {content, navigation, year:new Date().getUTCFullYear(), title:escape(page.title), description:escape(page.description), origin, canonical:`${origin}${page.path}`, siteName:escape(brand.name), socialImage:escape(`${origin}${social.image}`), socialAlt:escape(social.alt), socialWidth:social.width, socialHeight:social.height, structuredData:structuredData(page)};
+  const values = {content, navigation, year:new Date().getUTCFullYear(), title:escape(page.title), description:escape(page.description), origin, canonical:`${origin}${page.path}`, siteName:escape(studio.name), socialImage:escape(`${origin}${social.image}`), socialAlt:escape(social.alt), socialWidth:social.width, socialHeight:social.height, structuredData:structuredData(page)};
   const html = template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
   const directory = new URL(`.${page.path}`, root);
   await mkdir(directory, {recursive:true});
   await writeFile(new URL('index.html', directory), html);
 }
+// Preserve shared enquiry links on static hosts as well as Vercel.
+await mkdir(new URL('work-with-me/', root), {recursive:true});
+await writeFile(new URL('work-with-me/index.html', root), `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work with us | Push to Prod Studio</title><meta name="robots" content="noindex">
+<link rel="canonical" href="${origin}/work-with-us/">
+<script>location.replace('/work-with-us/' + location.search + location.hash)</script>
+<meta http-equiv="refresh" content="0;url=/work-with-us/">
+</head><body><a href="/work-with-us/">Work with us</a></body></html>\n`);
 // Keep old Events URLs useful on both static hosting and GitHub Pages.
 await mkdir(new URL('events/', root), {recursive:true});
 await writeFile(new URL('events/index.html', root), `<!doctype html>
