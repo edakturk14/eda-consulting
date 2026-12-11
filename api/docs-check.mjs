@@ -1,6 +1,9 @@
 import {createHash} from 'node:crypto';
 import {lookup as dnsLookup} from 'node:dns/promises';
+import http from 'node:http';
+import https from 'node:https';
 import {isIP} from 'node:net';
+import zlib from 'node:zlib';
 
 const bodyLimit = 8192;
 const maxResponseBytes = 1024 * 1024 * 1.5; // 1.5 MB cap per fetched document
@@ -107,16 +110,141 @@ async function assertPublicHost(url, resolveDns) {
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
     throw new Error('Blocked local hostname');
   }
-  if (isIP(host)) {
+  const ipVersion = isIP(host);
+  if (ipVersion) {
     if (isPrivateIp(host)) throw new Error('Blocked private IP');
-    return;
+    return [{address: host, family: ipVersion}];
   }
   const records = await resolveDns(host);
   if (!records || !records.length) throw new Error('Could not resolve host');
+  const validated = [];
   for (const record of records) {
     const addr = typeof record === 'string' ? record : record.address;
     if (isPrivateIp(addr)) throw new Error('Blocked private IP');
+    const family = (typeof record === 'object' && record.family) || isIP(addr) || 4;
+    validated.push({address: addr, family});
   }
+  return validated;
+}
+
+function pinnedHttpGet(url, records, {accept, timeoutMs, maxBytes}) {
+  return new Promise((resolve, reject) => {
+    const isHttps = url.protocol === 'https:';
+    const transport = isHttps ? https : http;
+    const pinned = records[0];
+    let settled = false;
+    const finish = (err, value) => {
+      if (settled) return;
+      settled = true;
+      if (err) reject(err);
+      else resolve(value);
+    };
+
+    const req = transport.request(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port || (isHttps ? 443 : 80),
+        path: `${url.pathname}${url.search}`,
+        method: 'GET',
+        headers: {
+          'User-Agent': userAgent,
+          Accept: accept,
+          'Accept-Encoding': 'gzip, deflate, br',
+          Host: url.host,
+        },
+        ...(isHttps && !isIP(url.hostname.replace(/^\[|\]$/g, '')) ? {servername: url.hostname} : {}),
+        lookup: (_hostname, options, cb) => {
+          const callback = typeof options === 'function' ? options : cb;
+          if (typeof options === 'object' && options && options.all) {
+            callback(null, records);
+          } else {
+            callback(null, pinned.address, pinned.family);
+          }
+        },
+      },
+      (res) => {
+        const status = res.statusCode || 0;
+        const contentType = String(res.headers['content-type'] || '');
+        const location = res.headers.location ? String(res.headers.location) : null;
+        if (status >= 300 && status < 400) {
+          res.resume();
+          return finish(null, {ok: false, status, url: url.href, contentType, location, text: '', bytes: 0, truncated: false});
+        }
+        const encoding = String(res.headers['content-encoding'] || '').toLowerCase().trim();
+        let stream = res;
+        if (encoding === 'gzip') stream = res.pipe(zlib.createGunzip());
+        else if (encoding === 'deflate') stream = res.pipe(zlib.createInflate());
+        else if (encoding === 'br') stream = res.pipe(zlib.createBrotliDecompress());
+
+        const chunks = [];
+        let total = 0;
+        let truncated = false;
+        stream.on('data', (chunk) => {
+          const buf = Buffer.from(chunk);
+          if (total + buf.length > maxBytes) {
+            const remaining = maxBytes - total;
+            if (remaining > 0) chunks.push(buf.subarray(0, remaining));
+            total = maxBytes;
+            truncated = true;
+            res.destroy();
+            finish(null, {
+              ok: status >= 200 && status < 300,
+              status,
+              url: url.href,
+              contentType,
+              location: null,
+              text: Buffer.concat(chunks).toString('utf8'),
+              bytes: total,
+              truncated,
+            });
+            return;
+          }
+          chunks.push(buf);
+          total += buf.length;
+        });
+        stream.on('end', () => {
+          finish(null, {
+            ok: status >= 200 && status < 300,
+            status,
+            url: url.href,
+            contentType,
+            location: null,
+            text: Buffer.concat(chunks).toString('utf8'),
+            bytes: total,
+            truncated,
+          });
+        });
+        stream.on('error', (err) => {
+          if (chunks.length) {
+            finish(null, {
+              ok: status >= 200 && status < 300,
+              status,
+              url: url.href,
+              contentType,
+              location: null,
+              text: Buffer.concat(chunks).toString('utf8'),
+              bytes: total,
+              truncated: true,
+            });
+          } else {
+            finish(err);
+          }
+        });
+      },
+    );
+
+    const timer = setTimeout(() => {
+      const err = new Error('Request timed out');
+      err.name = 'TimeoutError';
+      req.destroy(err);
+      finish(err);
+    }, timeoutMs);
+
+    req.on('close', () => clearTimeout(timer));
+    req.on('error', (err) => finish(err));
+    req.end();
+  });
 }
 
 async function readBoundedText(response, limit = maxResponseBytes) {
@@ -488,7 +616,7 @@ function formatBytes(bytes) {
 
 export function createDocsCheckHandler({
   env = process.env,
-  fetch: fetchImpl = globalThis.fetch,
+  fetch: fetchImpl = null,
   lookup = host => dnsLookup(host, {all: true}),
   now = Date.now,
 } = {}) {
@@ -500,7 +628,16 @@ export function createDocsCheckHandler({
       if (!['http:', 'https:'].includes(current.protocol)) {
         throw new Error('Blocked non-HTTP redirect');
       }
-      await assertPublicHost(current, lookup);
+      const records = await assertPublicHost(current, lookup);
+      if (!fetchImpl) {
+        const res = await pinnedHttpGet(current, records, {accept, timeoutMs, maxBytes});
+        if (res.status >= 300 && res.status < 400) {
+          if (!res.location) return res;
+          current = new URL(res.location, current);
+          continue;
+        }
+        return res;
+      }
       const response = await fetchImpl(current.href, {
         method: 'GET',
         redirect: 'manual',
