@@ -183,3 +183,142 @@ test('follows a linked Quickstart page when the entry page has no code blocks', 
   assert.match(codeCheck.evidence, /\/quickstart/);
   assert.equal(data.metrics.codeBlockCount, 2);
 });
+
+test('rejects branded 404 pages with 422 instead of grading them as docs', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const branded404 = `<!doctype html><html><head><title>404 Not Found</title></head><body><main><h1>Page not found</h1><p>${'Sorry, this documentation page does not exist. '.repeat(25)}</p></main></body></html>`;
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async () => fakeResponse(branded404, {status: 404, contentType: 'text/html'}),
+  });
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.missing.example/nope'}), res);
+  assert.equal(res.statusCode, 422);
+  assert.match(res.json().error, /HTTP 404/);
+});
+
+test('does not misclassify a readable troubleshooting guide mentioning checking your browser as blocked', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const guideHtml = `<!doctype html><html><head><title>Troubleshooting Proxy Errors</title></head><body><main><h1>Troubleshooting Proxy Errors</h1><p>If users report a "Checking your browser" screen from a corporate proxy, verify your TLS settings. ${'Detailed remediation guidance for enterprise proxies and allowlists. '.repeat(35)}</p><h2 id="steps">Steps</h2><pre><code class="language-bash">curl -I https://api.example.com/health</code></pre></main></body></html>`;
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      if (url === 'https://docs.guide.example/troubleshooting') return fakeResponse(guideHtml);
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.guide.example/troubleshooting'}), res);
+  assert.equal(res.statusCode, 200);
+  const data = res.json();
+  assert.equal(data.blocked, false);
+  const ssr = data.categories[1].checks.find(c => c.id === 'ssr-content');
+  assert.equal(ssr.status, 'pass');
+});
+
+test('handles robots.txt group scoping, wildcards, and $ end-anchors accurately', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const robotsTxt = [
+    'User-agent: *',
+    '# Allow docs except PDF downloads',
+    'Disallow: /docs/*.pdf$',
+    'Disallow: /docs/exact$',
+    'User-agent: GPTBot',
+    'Disallow: /private/',
+    'User-agent: ClaudeBot',
+    '# comment between agent and rule',
+    'Disallow: /docs/',
+  ].join('\n');
+  const docsHtml = `<!doctype html><html><head><title>Docs</title></head><body><main><h1>Docs</h1><p>${'Readable guide text. '.repeat(40)}</p></main></body></html>`;
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      if (url === 'https://docs.robots.example/robots.txt') return fakeResponse(robotsTxt, {contentType: 'text/plain'});
+      if (url === 'https://docs.robots.example/docs/intro') return fakeResponse(docsHtml);
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.robots.example/docs/intro'}), res);
+  const data = res.json();
+  const robots = data.categories[0].checks.find(c => c.id === 'robots-crawlers');
+  assert.equal(robots.status, 'warn');
+  assert.match(robots.evidence, /ClaudeBot/);
+  assert.doesNotMatch(robots.evidence, /GPTBot/);
+});
+
+test('probes index.md fallback for trailing-slash docs and preserves Quickstart query params', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const docsHtml = `<!doctype html><html><head><title>Docs</title></head><body><main><h1>Docs</h1><p>${'Readable guide text. '.repeat(30)}</p><a href="/quickstart?version=2">Quickstart v2</a></main></body></html>`;
+  const indexMd = '# Docs\n\n## Overview\n\nClean markdown served at index.md with enough content to pass the length threshold easily.\n\n## Next\n\nSee the [Quickstart](/quickstart?version=2).\n';
+  const qsV2 = '<!doctype html><html><body><main><h1>Quickstart v2</h1><pre><code class="language-bash">npm install acme-v2</code></pre><pre><code class="language-js">import {v2} from "acme-v2";\nv2.run();</code></pre></main></body></html>';
+  const seenUrls = [];
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      seenUrls.push(url);
+      if (url === 'https://docs.idx.example/guide/') return fakeResponse(docsHtml);
+      if (url === 'https://docs.idx.example/guide/index.md') return fakeResponse(indexMd, {contentType: 'text/markdown'});
+      if (url === 'https://docs.idx.example/quickstart?version=2') return fakeResponse(qsV2);
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.idx.example/guide/'}), res);
+  const data = res.json();
+  const mdCheck = data.categories[1].checks.find(c => c.id === 'markdown-version');
+  assert.equal(mdCheck.status, 'pass');
+  assert.match(mdCheck.evidence, /index\.md/);
+  assert.ok(seenUrls.includes('https://docs.idx.example/quickstart?version=2'));
+  assert.equal(data.metrics.codeBlockCount, 2);
+});
+
+test('parses tilde fences, ignores code comments as headings, and follows links on direct Markdown pages', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const directMd = [
+    '# Direct Guide',
+    '',
+    'See the [Quickstart](./quickstart.md) and our [GitHub repo](https://github.com/acme/sdk).',
+    '',
+    '## Overview',
+    '',
+    '## Usage',
+  ].join('\n');
+  const qsMd = [
+    '# Quickstart',
+    '',
+    '~~~bash',
+    '# Install the CLI',
+    '# Not a markdown heading',
+    'npm install acme-cli',
+    '~~~',
+    '',
+    '```python',
+    '# Run an API call',
+    'from acme import Client',
+    'Client().run()',
+    '```',
+  ].join('\n');
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      if (url === 'https://docs.md.example/guide.md') return fakeResponse(directMd, {contentType: 'text/markdown'});
+      if (url === 'https://docs.md.example/quickstart.md') return fakeResponse(qsMd, {contentType: 'text/markdown'});
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.md.example/guide.md'}), res);
+  const data = res.json();
+  assert.equal(data.metrics.codeBlockCount, 2);
+  const repoCheck = data.categories[4].checks.find(c => c.id === 'agent-files-repo');
+  assert.equal(repoCheck.status, 'warn');
+  assert.match(repoCheck.evidence, /GitHub/i);
+
+  // Direct quickstart page should have only 1 H1 (not the # comments inside code fences)
+  const res2 = mockRes();
+  await handler(mockReq({url: 'https://docs.md.example/quickstart.md'}), res2);
+  const data2 = res2.json();
+  assert.equal(data2.metrics.headingCount, 1);
+  assert.equal(data2.metrics.codeBlockCount, 2);
+});
