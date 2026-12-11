@@ -767,3 +767,46 @@ test('handles multiline curl, chained SDK calls, error-only JSON, axios.create, 
   const ft3 = r3.json().categories.find(c => c.id === 'first-task');
   assert.equal(ft3.checks.find(c => c.id === 'task-action').points, 14);
 });
+
+test('prefers a linked quickstart that has both a product action and its expected result', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const landingHtml = `<!doctype html><html><head>
+    <title>Landing Docs</title>
+    <meta name="description" content="Landing docs">
+    <link rel="canonical" href="https://docs.qs.example/">
+  </head><body><main>
+    <h1>Landing Docs</h1>
+    <p>Prerequisites: Node.js 18+ and an API key from the QS dashboard under Settings -> API Keys. ${'Overview text for the landing page. '.repeat(14)}</p>
+    <a href="/quickstart">Quickstart</a>
+    <h2 id="preview">Preview</h2>
+    <pre><code class="language-bash">curl -H "Authorization: Bearer $QS_API_KEY" https://api.qs.example/v1/ping</code></pre>
+  </main></body></html>`;
+
+  const quickstartHtml = `<!doctype html><html><head>
+    <title>Quickstart</title>
+  </head><body><main>
+    <h1>Quickstart</h1>
+    <pre><code class="language-bash">curl -H "Authorization: Bearer $QS_API_KEY" https://api.qs.example/v1/projects</code></pre>
+    <pre><code class="language-json">{"ok": true, "projects": [{"id": "prj_1"}]}</code></pre>
+  </main></body></html>`;
+
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      if (url === 'https://docs.qs.example/') return fakeResponse(landingHtml);
+      if (url === 'https://docs.qs.example/quickstart') return fakeResponse(quickstartHtml);
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.qs.example/'}), res);
+  const data = res.json();
+  const ft = data.categories.find(c => c.id === 'first-task');
+  const action = ft.checks.find(c => c.id === 'task-action');
+  const result = ft.checks.find(c => c.id === 'task-result');
+  assert.equal(action.points, 14);
+  assert.equal(result.points, 10);
+  assert.ok(action.evidence.includes('/quickstart'), `Expected action to cite /quickstart, got: ${action.evidence}`);
+  assert.ok(result.evidence.includes('/quickstart'), `Expected result to cite /quickstart, got: ${result.evidence}`);
+});

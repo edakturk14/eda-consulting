@@ -817,7 +817,8 @@ function analyzeFirstTask(sources) {
     }
 
     // 2. Real product action (strictly excluding install, import, env var, bare client init)
-    if (!actionMatch) {
+    let pageAction = null;
+    if (!actionMatch || !resultMatch) {
       for (const block of blocks) {
         const lang = (block.language || block.rawLanguage || '').toLowerCase();
         const trimmed = block.text.trim();
@@ -833,7 +834,7 @@ function analyzeFirstTask(sources) {
           if (setupOnlyLineRe.test(line) || bareClientInitRe.test(line)) continue;
 
           if (httpActionRe.test(line) || (curlCommandRe.test(line) && curlTargetRe.test(line) && !curlPipeShellRe.test(line))) {
-            actionMatch = {kind: 'API request', page: src.url, path: pagePath, snippet: line.slice(0, 120)};
+            pageAction = {kind: 'API request', page: src.url, path: pagePath, snippet: line.slice(0, 120)};
             break;
           }
 
@@ -849,10 +850,10 @@ function analyzeFirstTask(sources) {
             if (nonActionMethods.has(method)) continue;
             if (parts.length === 2 && /^(?:axios|ky|got|ofetch|superagent|http|https)$/i.test(root) && /^(?:create|extend|defaults)$/i.test(method)) continue;
             if (method === 'get' && parts.length < 3 && !/^(?:axios|requests|httpx|http)$/i.test(root)) continue;
-            actionMatch = {kind: 'SDK call', page: src.url, path: pagePath, snippet: line.slice(0, 120)};
+            pageAction = {kind: 'SDK call', page: src.url, path: pagePath, snippet: line.slice(0, 120)};
             break;
           }
-          if (actionMatch) break;
+          if (pageAction) break;
 
           if (shellLangRe.test(lang)) {
             const cleaned = line.replace(/^\$\s*/, '');
@@ -860,18 +861,20 @@ function analyzeFirstTask(sources) {
             if (cliMatch) {
               const firstWord = cleaned.split(/\s+/)[0].toLowerCase();
               if (!nonProductBinaries.has(firstWord)) {
-                actionMatch = {kind: 'CLI command', page: src.url, path: pagePath, snippet: cleaned.slice(0, 120)};
+                pageAction = {kind: 'CLI command', page: src.url, path: pagePath, snippet: cleaned.slice(0, 120)};
                 break;
               }
             }
           }
         }
-        if (actionMatch) break;
+        if (pageAction) break;
       }
     }
 
-    // 3. Observable success result (must be on the same page as the matched product action)
-    if (!resultMatch && actionMatch && actionMatch.page === src.url) {
+    // 3. Observable success result (must be on the same page as the matched product action;
+    //    prefer a linked quickstart when it has both the action and its expected result)
+    let pageResult = null;
+    if (!resultMatch && pageAction) {
       const pageMentionsOutput = proseOutputRe.test(text);
       for (const block of blocks) {
         const lang = (block.language || block.rawLanguage || '').toLowerCase();
@@ -879,12 +882,12 @@ function analyzeFirstTask(sources) {
         const firstLine = trimmed.split(/\r?\n/).map(l => l.trim()).find(Boolean) || '';
         const isJsonOrHttp = /^[\[{]/.test(trimmed) || /^HTTP\/[12]/i.test(trimmed) || /^(?:json|jsonc|http)$/.test(lang);
         if (isJsonOrHttp && !configJsonRe.test(trimmed) && !errorPayloadRe.test(trimmed) && (responseJsonFieldRe.test(trimmed) || httpSuccessRe.test(trimmed))) {
-          resultMatch = {kind: 'response body', page: src.url, path: pagePath, snippet: trimmed.replace(/\s+/g, ' ').slice(0, 120)};
+          pageResult = {kind: 'response body', page: src.url, path: pagePath, snippet: trimmed.replace(/\s+/g, ' ').slice(0, 120)};
           break;
         }
         if (terminalSuccessRe.test(trimmed) && !installLineRe.test(firstLine) && !httpActionRe.test(firstLine) && !curlCommandRe.test(firstLine)) {
           const hit = trimmed.split(/\r?\n/).map(l => l.trim()).find(l => terminalSuccessRe.test(l)) || firstLine;
-          resultMatch = {kind: 'terminal output', page: src.url, path: pagePath, snippet: hit.slice(0, 120)};
+          pageResult = {kind: 'terminal output', page: src.url, path: pagePath, snippet: hit.slice(0, 120)};
           break;
         }
         if (
@@ -897,16 +900,23 @@ function analyzeFirstTask(sources) {
           !/^import\s+|^from\s+\S+\s+import\s+|^export\s+[A-Z0-9_]+=/m.test(trimmed) &&
           trimmed.length >= 12
         ) {
-          resultMatch = {kind: 'expected output', page: src.url, path: pagePath, snippet: firstLine.slice(0, 120)};
+          pageResult = {kind: 'expected output', page: src.url, path: pagePath, snippet: firstLine.slice(0, 120)};
           break;
         }
       }
-      if (!resultMatch) {
+      if (!pageResult) {
         const fileArtifact = sentences.find(s => /\b(?:creates?|writes?|generates?|outputs?)\s+(?:a\s+|the\s+)?(?:file\s+)?[`"']?(?:\.?\/)?[\w.-]+\.(?:json|yaml|yml|md|txt|html|js|ts|env|csv|log)[`"']?/i.test(s));
         if (fileArtifact) {
-          resultMatch = {kind: 'created file', page: src.url, path: pagePath, snippet: fileArtifact.slice(0, 140)};
+          pageResult = {kind: 'created file', page: src.url, path: pagePath, snippet: fileArtifact.slice(0, 140)};
         }
       }
+    }
+
+    if (pageAction && pageResult) {
+      actionMatch = pageAction;
+      resultMatch = pageResult;
+    } else if (!actionMatch && pageAction) {
+      actionMatch = pageAction;
     }
 
     // 4. Specific error recovery (concrete error + specific actionable fix; reject vague-only advice)
