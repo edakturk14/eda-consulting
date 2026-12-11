@@ -470,22 +470,65 @@ function analyzeHtml(html, baseUrl) {
   };
 }
 
-function analyzeMarkdown(markdown) {
+function analyzeMarkdown(markdown, baseUrl = '') {
   const text = String(markdown || '');
+  const lines = text.split(/\r?\n/);
   const codeBlocks = [];
-  for (const match of text.matchAll(/```([a-z0-9_+#-]*)[ \t]*\r?\n([\s\S]*?)```/gi)) {
-    const body = match[2].trim();
-    if (body.length < 10) continue;
-    codeBlocks.push({text: body, language: (match[1] || '').toLowerCase()});
-  }
   const headings = [];
-  for (const match of text.matchAll(/^(#{1,6})\s+(.+)$/gm)) {
-    headings.push({level: match[1].length, text: match[2].trim()});
-  }
   const links = [];
-  for (const match of text.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/[^)\s]+)\)/g)) {
-    links.push({text: match[1].trim(), href: match[2].trim()});
+
+  let inFence = false;
+  let fenceChar = '';
+  let fenceLen = 0;
+  let fenceLang = '';
+  let fenceLines = [];
+
+  for (const line of lines) {
+    if (!inFence) {
+      const openMatch = line.match(/^\s{0,3}(`{3,}|~{3,})([^\n]*)$/);
+      if (openMatch) {
+        const marker = openMatch[1];
+        const info = openMatch[2].trim();
+        if (marker[0] !== '`' || !info.includes('`')) {
+          inFence = true;
+          fenceChar = marker[0];
+          fenceLen = marker.length;
+          fenceLang = (info.split(/\s+/)[0] || '').toLowerCase();
+          fenceLines = [];
+          continue;
+        }
+      }
+      const headingMatch = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*$/);
+      if (headingMatch) {
+        headings.push({level: headingMatch[1].length, text: headingMatch[2].trim()});
+      }
+      for (const match of line.matchAll(/\[([^\]]+)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g)) {
+        const href = match[2].trim();
+        if (!href || href.startsWith('#') || /^mailto:|^javascript:/i.test(href)) continue;
+        let resolved = href;
+        if (baseUrl) {
+          try { resolved = new URL(href, baseUrl).href; } catch { continue; }
+        }
+        links.push({text: match[1].trim(), href, resolved});
+      }
+    } else {
+      const closePattern = new RegExp(`^\\s{0,3}${fenceChar}{${fenceLen},}\\s*$`);
+      if (closePattern.test(line)) {
+        const body = fenceLines.join('\n').trim();
+        if (body.length >= 10) {
+          codeBlocks.push({text: body, language: fenceLang});
+        }
+        inFence = false;
+        fenceChar = '';
+        fenceLen = 0;
+        fenceLang = '';
+        fenceLines = [];
+      } else {
+        fenceLines.push(line);
+      }
+    }
   }
+
   return {
     bytes: Buffer.byteLength(text, 'utf8'),
     codeBlocks,
@@ -588,7 +631,7 @@ function pickQuickstartLink(links, finalUrl) {
     let parsed;
     try { parsed = new URL(link.resolved); } catch { continue; }
     if (parsed.origin !== origin) continue;
-    const clean = `${parsed.origin}${parsed.pathname}`;
+    const clean = `${parsed.origin}${parsed.pathname}${parsed.search}`;
     if (clean === currentHref || clean === currentHref.replace(/\/$/, '') || `${clean}/` === currentHref) continue;
     if (/\.(?:png|jpe?g|svg|webp|pdf|zip|xml|json|css|js)$/i.test(parsed.pathname)) continue;
     const haystack = `${link.text} ${parsed.pathname}`.toLowerCase();
@@ -792,7 +835,7 @@ export function createDocsCheckHandler({
         error: `That URL returned HTTP ${mainRes.status}. Check the path and try an existing public docs page.`,
       });
     }
-    const mainMdInfo = mainIsMarkdown ? analyzeMarkdown(mainRes.text) : null;
+    const mainMdInfo = mainIsMarkdown ? analyzeMarkdown(mainRes.text, finalUrl) : null;
 
     // Parallel probes for discovery, markdown, sitemap, and agent extras
     const mdCandidates = buildMarkdownCandidates(finalUrl);
@@ -824,21 +867,38 @@ export function createDocsCheckHandler({
       probeUrl(probed, 'AGENTS.md', `${origin}/AGENTS.md`, {accept: 'text/markdown,text/plain,*/*;q=0.5', maxBytes: 256 * 1024}),
     ]);
 
-    // Determine best markdown source
+    // Determine best markdown source (probe index.md fallback if .md sibling missed)
+    const isUsableMarkdown = res => Boolean(res && res.ok && !isHtmlDocument(res.text, res.contentType) && res.text.trim().length > 80);
+    let mdIndexRes = null;
+    if (
+      !mainIsMarkdown &&
+      !isUsableMarkdown(mdAltRes) &&
+      !(acceptMdRes && acceptMdRes.ok && !isHtmlDocument(acceptMdRes.text, acceptMdRes.contentType) && (isMarkdownContentType(acceptMdRes.contentType) || /^#\s+/m.test(acceptMdRes.text)) && acceptMdRes.text.trim().length > 80) &&
+      !isUsableMarkdown(mdDotRes) &&
+      mdCandidates.length > 1
+    ) {
+      mdIndexRes = await probeUrl(probed, 'Markdown URL (index.md)', mdCandidates[1], {
+        accept: 'text/markdown,text/plain,*/*;q=0.5',
+        maxBytes: 512 * 1024,
+      });
+    }
+
     const validMdResponse = [
       mainIsMarkdown ? {via: 'direct URL', res: mainRes} : null,
-      mdAltRes && mdAltRes.ok && !isHtmlDocument(mdAltRes.text, mdAltRes.contentType) && mdAltRes.text.trim().length > 80 ? {via: 'alternate link', res: mdAltRes} : null,
+      isUsableMarkdown(mdAltRes) ? {via: 'alternate link', res: mdAltRes} : null,
       acceptMdRes && acceptMdRes.ok && !isHtmlDocument(acceptMdRes.text, acceptMdRes.contentType) && (isMarkdownContentType(acceptMdRes.contentType) || /^#\s+/m.test(acceptMdRes.text)) && acceptMdRes.text.trim().length > 80 ? {via: 'Accept: text/markdown', res: acceptMdRes} : null,
-      mdDotRes && mdDotRes.ok && !isHtmlDocument(mdDotRes.text, mdDotRes.contentType) && mdDotRes.text.trim().length > 80 ? {via: '.md URL', res: mdDotRes} : null,
+      isUsableMarkdown(mdDotRes) ? {via: '.md URL', res: mdDotRes} : null,
+      isUsableMarkdown(mdIndexRes) ? {via: 'index.md URL', res: mdIndexRes} : null,
     ].find(Boolean) || null;
 
-    const mdAnalysis = validMdResponse ? analyzeMarkdown(validMdResponse.res.text) : mainMdInfo;
+    const mdAnalysis = validMdResponse ? analyzeMarkdown(validMdResponse.res.text, validMdResponse.res.url) : mainMdInfo;
 
     // Optional 1-hop Quickstart discovery if the entry page has no code blocks
     let pageCodeBlocks = mdAnalysis?.codeBlocks.length ? mdAnalysis.codeBlocks : (htmlInfo?.codeBlocks || []);
     let quickstartHop = null;
-    if (pageCodeBlocks.length === 0 && htmlInfo && htmlInfo.links.length > 0 && !blocked) {
-      const candidate = pickQuickstartLink(htmlInfo.links, finalUrl);
+    const entryLinks = htmlInfo ? htmlInfo.links : (mainMdInfo?.links || []);
+    if (pageCodeBlocks.length === 0 && entryLinks.length > 0 && !blocked) {
+      const candidate = pickQuickstartLink(entryLinks, finalUrl);
       if (candidate) {
         const qsRes = await probeUrl(probed, `Quickstart (${candidate.label.slice(0, 32)})`, candidate.url, {
           accept: 'text/html,text/markdown;q=0.9,*/*;q=0.5',
@@ -847,7 +907,7 @@ export function createDocsCheckHandler({
         if (qsRes && qsRes.ok) {
           const qsBlocks = isHtmlDocument(qsRes.text, qsRes.contentType)
             ? analyzeHtml(qsRes.text, qsRes.url).codeBlocks
-            : analyzeMarkdown(qsRes.text).codeBlocks;
+            : analyzeMarkdown(qsRes.text, qsRes.url).codeBlocks;
           if (qsBlocks.length > 0) {
             pageCodeBlocks = qsBlocks;
             quickstartHop = {url: qsRes.url, label: candidate.label};
@@ -1360,6 +1420,7 @@ export function createDocsCheckHandler({
     const combinedCorpus = `${htmlInfo?.fullVisibleText || mainRes.text || ''}\n${llmsCandidate?.text || ''}`;
     const allLinks = [
       ...(htmlInfo?.links || []).map(l => l.resolved),
+      ...(mainMdInfo?.links || []).map(l => l.resolved),
       ...(llmsInfo?.links || []).map(l => l.href),
     ];
 
