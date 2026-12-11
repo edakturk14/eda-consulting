@@ -5,7 +5,7 @@
   <header class="work-heading"><h1 id="docs-title" tabindex="-1">Docs Readiness Check</h1><span class="wip">Work in progress</span></header>
   <p class="lede">
     Paste a public documentation URL to see how well coding agents like Cursor and Claude Code can discover,
-    read, and copy working code from it — with a prioritized fix list.
+    read, and copy working code from it.
   </p>
   <div id="dr">
     <form class="form-box" id="docs-form" novalidate>
@@ -40,7 +40,7 @@
       </div>
       <div class="hint-row">
         <p class="hint" id="input-hint">
-          Checks llms.txt, Markdown routes, HTML noise, quickstart code, structure, and agent specs. No AI calls.
+          100% deterministic HTTP checks — zero AI calls or tokens used. Checks llms.txt, Markdown routes, HTML noise, quickstart code, structure, and agent specs.
         </p>
         <button class="text-button example-cta" type="button" id="example">
           See an example audit
@@ -51,7 +51,7 @@
     <div class="result-shell" id="results" hidden>
       <div class="section-bar">
         <p class="eyebrow" id="report-label">Example audit</p>
-        <p class="meta" id="report-note">Deterministic HTTP checks · no AI calls</p>
+        <p class="meta" id="report-note">0 AI tokens used · deterministic HTTP checks</p>
       </div>
       <article class="report" id="report" aria-labelledby="report-title">
         <header class="report-head">
@@ -79,6 +79,7 @@
           </div>
         </header>
         <div class="metrics-strip" id="metrics-strip"></div>
+        <div class="deductions-box" id="score-breakdown" hidden></div>
         <div class="tabbar" role="tablist" aria-label="Docs readiness sections">
           <button role="tab" id="tab-scorecard" aria-controls="pane-scorecard" aria-selected="true">Scorecard</button
           ><button role="tab" id="tab-fixes" aria-controls="pane-fixes" aria-selected="false" tabindex="-1">

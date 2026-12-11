@@ -171,11 +171,12 @@ function pinnedHttpGet(url, records, {accept, timeoutMs, maxBytes}) {
       (res) => {
         const status = res.statusCode || 0;
         const contentType = String(res.headers['content-type'] || '');
+        const link = String(res.headers.link || '');
         const location = res.headers.location ? String(res.headers.location) : null;
         if (status >= 300 && status < 400) {
           res.destroy();
           req.destroy();
-          return finish(null, {ok: false, status, url: url.href, contentType, location, text: '', bytes: 0, truncated: false});
+          return finish(null, {ok: false, status, url: url.href, contentType, link, location, text: '', bytes: 0, truncated: false});
         }
         const encodings = String(res.headers['content-encoding'] || '')
           .split(',')
@@ -212,6 +213,7 @@ function pinnedHttpGet(url, records, {accept, timeoutMs, maxBytes}) {
               status,
               url: url.href,
               contentType,
+              link,
               location: null,
               text: Buffer.concat(chunks).toString('utf8'),
               bytes: total,
@@ -245,6 +247,7 @@ function pinnedHttpGet(url, records, {accept, timeoutMs, maxBytes}) {
               status,
               url: url.href,
               contentType,
+              link,
               location: null,
               text: Buffer.concat(chunks).toString('utf8'),
               bytes: total,
@@ -261,6 +264,7 @@ function pinnedHttpGet(url, records, {accept, timeoutMs, maxBytes}) {
             status,
             url: url.href,
             contentType,
+            link,
             location: null,
             text: Buffer.concat(chunks).toString('utf8'),
             bytes: total,
@@ -466,9 +470,22 @@ function analyzeHtml(html, baseUrl) {
     const codeAttrs = codeMatch ? parseAttributes(codeMatch[1]) : {};
     const codeText = decodeEntities((codeMatch ? codeMatch[2] : inner).replace(/<[^>]*>/g, '')).trim();
     if (codeText.length < 10) continue;
-    const langSource = `${preAttrs.class || ''} ${codeAttrs.class || ''} ${preAttrs['data-language'] || ''} ${codeAttrs['data-language'] || ''} ${preAttrs['data-lang'] || ''} ${codeAttrs['data-lang'] || ''}`;
-    const langMatch = langSource.match(/(?:language-|lang-)([a-z0-9_+#-]+)/i) || (preAttrs['data-language'] || codeAttrs['data-language'] || preAttrs['data-lang'] || codeAttrs['data-lang'] ? [null, preAttrs['data-language'] || codeAttrs['data-language'] || preAttrs['data-lang'] || codeAttrs['data-lang']] : null);
-    codeBlocks.push({text: codeText, language: langMatch ? String(langMatch[1]).toLowerCase() : ''});
+    const rawLang =
+      `${preAttrs.class || ''} ${codeAttrs.class || ''}`.match(/(?:language-|lang-)([a-z0-9_+#-]+)/i)?.[1] ||
+      preAttrs['data-language'] ||
+      codeAttrs['data-language'] ||
+      preAttrs['data-lang'] ||
+      codeAttrs['data-lang'] ||
+      preAttrs.language ||
+      codeAttrs.language ||
+      '';
+    const normalizedLang = String(rawLang).trim().toLowerCase();
+    const isGenericText = /^(?:text|plaintext|plain|none|nohighlight)$/.test(normalizedLang);
+    codeBlocks.push({
+      text: codeText,
+      language: isGenericText ? '' : normalizedLang,
+      rawLanguage: normalizedLang,
+    });
   }
 
   const links = [];
@@ -607,22 +624,88 @@ function analyzeMarkdown(markdown, baseUrl = '') {
   };
 }
 
+function parseLinkHeaders(headerValue, baseUrl) {
+  const results = [];
+  for (const part of String(headerValue || '').split(',')) {
+    const urlMatch = part.match(/<([^>]+)>/);
+    const relMatch = part.match(/;\s*rel\s*=\s*"?([^";\s]+)"?/i);
+    if (!urlMatch || !relMatch) continue;
+    let resolved = urlMatch[1].trim();
+    try { resolved = new URL(resolved, baseUrl).href; } catch { continue; }
+    results.push({rel: relMatch[1].toLowerCase(), url: resolved});
+  }
+  return results;
+}
+
+function detectDocsPlatform(html, urlString) {
+  const raw = String(html || '');
+  const sample = raw.slice(0, 60000);
+  if (/mintlify|mintcdn\.com/i.test(sample)) return 'Mintlify';
+  if (/docusaurus/i.test(sample)) return 'Docusaurus';
+  if (/fumadocs/i.test(sample)) return 'Fumadocs';
+  if (/gitbook/i.test(sample)) return 'GitBook';
+  if (/nextra/i.test(sample)) return 'Nextra';
+  if (/readme\.io|rdmd-code/i.test(sample)) return 'ReadMe';
+  if (/vitepress/i.test(sample)) return 'VitePress';
+  if (/starlight/i.test(sample)) return 'Astro Starlight';
+  if (/mkdocs|md-content/i.test(sample)) return 'MkDocs';
+  if (/buildwithfern|fern-docs/i.test(sample)) return 'Fern';
+  if (/redocly/i.test(sample)) return 'Redocly';
+  if (/sphinx_rtd_theme|readthedocs/i.test(sample)) return 'Sphinx / Read the Docs';
+  if (/__NEXT_DATA__|\/_next\/static\//i.test(sample)) return 'Next.js';
+  if (/\/_astro\//i.test(sample)) return 'Astro';
+  if (/\.md$/i.test(urlString)) return 'Direct Markdown';
+  return 'Custom / Static HTML';
+}
+
 function classifyCodeCommands(codeBlocks) {
   const installPattern = /\b(?:npm\s+(?:install|i|add)|npx\s+|pnpm\s+(?:add|install|dlx)|yarn\s+add|bun\s+(?:add|install|x)|pip3?\s+install|uv\s+(?:add|pip|run)|brew\s+install|cargo\s+add|go\s+(?:get|install)|gem\s+install|composer\s+require|docker\s+(?:run|pull)|git\s+clone)\b/i;
   const runOrApiPattern = /\b(?:curl\s+|export\s+[A-Z0-9_]+=|Authorization:\s*Bearer|API_KEY|import\s+.+\s+from\s+|from\s+[a-z0-9_.]+\s+import\s+|require\(|fetch\(|client\.[a-z_]+\()/i;
   let installCount = 0;
   let usageCount = 0;
   let taggedCount = 0;
+  let genericTextCount = 0;
+  const languages = new Map();
+  const installSamples = [];
+  const usageSamples = [];
+  const previews = [];
+
   for (const block of codeBlocks) {
-    if (block.language) taggedCount++;
-    if (installPattern.test(block.text)) installCount++;
-    if (runOrApiPattern.test(block.text)) usageCount++;
+    const firstLine = block.text.split(/\r?\n/).map(l => l.trim()).find(Boolean) || '';
+    if (previews.length < 3 && firstLine) {
+      previews.push({lang: block.language || block.rawLanguage || 'untagged', line: firstLine.slice(0, 100)});
+    }
+    if (block.language) {
+      taggedCount++;
+      languages.set(block.language, (languages.get(block.language) || 0) + 1);
+    } else if (block.rawLanguage) {
+      genericTextCount++;
+    }
+    if (installPattern.test(block.text)) {
+      installCount++;
+      if (installSamples.length < 2) {
+        const line = block.text.split(/\r?\n/).map(l => l.trim()).find(l => installPattern.test(l)) || firstLine;
+        installSamples.push(line.slice(0, 100));
+      }
+    }
+    if (runOrApiPattern.test(block.text)) {
+      usageCount++;
+      if (usageSamples.length < 2) {
+        const line = block.text.split(/\r?\n/).map(l => l.trim()).find(l => runOrApiPattern.test(l)) || firstLine;
+        usageSamples.push(line.slice(0, 100));
+      }
+    }
   }
   return {
     total: codeBlocks.length,
     installCount,
     usageCount,
     taggedCount,
+    genericTextCount,
+    languages: [...languages.entries()].sort((a, b) => b[1] - a[1]).map(([lang, count]) => `${lang} (${count})`),
+    installSamples,
+    usageSamples,
+    previews,
   };
 }
 
@@ -787,12 +870,14 @@ export function createDocsCheckHandler({
         continue;
       }
       const contentType = response.headers.get('content-type') || '';
+      const link = response.headers.get('link') || '';
       const {text, bytes, truncated} = await readBoundedText(response, maxBytes);
       return {
         ok: response.ok,
         status: response.status,
         url: current.href,
         contentType,
+        link,
         text,
         bytes,
         truncated,
@@ -971,20 +1056,61 @@ export function createDocsCheckHandler({
       const candidate = pickQuickstartLink(entryLinks, finalUrl);
       if (candidate) {
         const qsRes = await probeUrl(probed, `Quickstart (${candidate.label.slice(0, 32)})`, candidate.url, {
-          accept: 'text/html,text/markdown;q=0.9,*/*;q=0.5',
+          accept: 'text/markdown, text/html;q=0.9, */*;q=0.5',
           maxBytes: 512 * 1024,
         });
         if (qsRes && qsRes.ok) {
-          const qsBlocks = isHtmlDocument(qsRes.text, qsRes.contentType)
+          const qsIsHtml = isHtmlDocument(qsRes.text, qsRes.contentType);
+          const qsBlocks = qsIsHtml
             ? analyzeHtml(qsRes.text, qsRes.url).codeBlocks
             : analyzeMarkdown(qsRes.text, qsRes.url).codeBlocks;
           if (qsBlocks.length > 0) {
             pageCodeBlocks = qsBlocks;
-            quickstartHop = {url: qsRes.url, label: candidate.label};
+            quickstartHop = {
+              url: qsRes.url,
+              label: candidate.label,
+              format: qsIsHtml ? 'HTML' : 'Markdown',
+            };
           }
         }
       }
     }
+
+    const platform = mainIsMarkdown ? 'Direct Markdown' : detectDocsPlatform(mainRes.text, finalUrl);
+    const agentRelSet = new Set([
+      'llms-txt',
+      'llms-full-txt',
+      'api-catalog',
+      'mcp-server-card',
+      'agent-card',
+      'agent-skills',
+      'alternate',
+      'describedby',
+      'service-desc',
+      'sitemap',
+    ]);
+    const agentLinkHeaders = [
+      ...parseLinkHeaders(mainRes.link, finalUrl),
+      ...parseLinkHeaders(acceptMdRes?.link, finalUrl),
+    ].filter(
+      (item, idx, arr) =>
+        agentRelSet.has(item.rel) &&
+        arr.findIndex(x => x.rel === item.rel && x.url === item.url) === idx,
+    );
+    const hasAcceptMarkdown = Boolean(
+      acceptMdRes &&
+      acceptMdRes.ok &&
+      !isHtmlDocument(acceptMdRes.text, acceptMdRes.contentType) &&
+      (isMarkdownContentType(acceptMdRes.contentType) || /^#\s+/m.test(acceptMdRes.text)) &&
+      acceptMdRes.text.trim().length > 80,
+    );
+    const hasAlternateMarkdown = Boolean(isUsableMarkdown(mdAltRes));
+    const hasDotMd = Boolean(isUsableMarkdown(mdDotRes) || isUsableMarkdown(mdIndexRes));
+    const mdBytes = validMdResponse ? validMdResponse.res.bytes : 0;
+    const mdTokens = mdBytes ? estimateTokens(mdBytes) : 0;
+    const tokenSavingsPct = !mainIsMarkdown && mdBytes > 0 && mainRes.bytes > mdBytes
+      ? Math.round((1 - mdBytes / mainRes.bytes) * 100)
+      : 0;
 
     // --- Category 1: Discovery & Agent Index (25 pts) ---
     const llmsCandidate = [llmsRootRes, llmsSubRes].find(r => r && r.ok && !isHtmlDocument(r.text, r.contentType) && r.text.trim().length > 40) || null;
@@ -1215,6 +1341,16 @@ export function createDocsCheckHandler({
           maxPoints: 6,
           evidence: `${pct}% readable text (${formatBytes(textBytes)} text vs ${formatBytes(rawBytes)} raw HTML; ~${cleanTokens.toLocaleString()} vs ~${rawTokens.toLocaleString()} tokens).`,
           why: 'Clean HTML keeps token consumption predictable even when Markdown is not fetched.',
+        };
+      } else if (validMdResponse && mdTokens > 0) {
+        noiseCheck = {
+          id: 'signal-noise',
+          title: 'Low-noise markup & token efficiency',
+          status: 'warn',
+          points: 3,
+          maxPoints: 6,
+          evidence: `HTML fallback is noisy (${pct}% text, ${formatBytes(rawBytes)} HTML, ${scriptPct}% scripts${hydrationNote}), but Markdown cuts agent context by ${tokenSavingsPct}% (~${mdTokens.toLocaleString()} vs ~${rawTokens.toLocaleString()} tokens).`,
+          why: 'Agents that request Markdown avoid this bloat, but HTML-only scrapers still burn extra context.',
         };
       } else if (signalRatio >= 0.05) {
         noiseCheck = {
@@ -1603,6 +1739,128 @@ export function createDocsCheckHandler({
       };
     }
 
+    // Attach deep developer intel to each check
+    const sitemapUrlCount = hasSitemap ? (sitemapRes.text.match(/<loc\b/gi) || []).length : 0;
+    const missingAnchorHeadings = subHeadings.filter(h => !h.hasAnchor).map(h => h.text).slice(0, 5);
+    const llmsSampleLinks = (llmsInfo?.links || []).slice(0, 5).map(l => `${l.text || l.href} (${l.href})`);
+    const agentsMdInfo = liveAgentsMd ? analyzeMarkdown(agentsMdRes.text, agentsMdRes.url) : null;
+    let mcpMeta = null;
+    if (liveMcp) {
+      try { mcpMeta = JSON.parse(mcpWellKnownRes.text); } catch { mcpMeta = null; }
+    }
+    const mcpEndpoint = mcpMeta?.url || mcpMeta?.servers?.[0]?.url || '';
+    const mcpTransport = mcpMeta?.transport || mcpMeta?.servers?.[0]?.transport || '';
+    const mcpAuth = mcpMeta?.authentication || mcpMeta?.servers?.[0]?.authentication || '';
+    const openApiVersionMatch = liveOpenApi?.text.match(/["']?(?:openapi|swagger)["']?\s*:\s*["']?([0-9.]+)/i);
+
+    llmsCheck.intel = [
+      {label: 'Checked paths', value: subpathRoot ? `/llms.txt, ${pathSegments[0]}/llms.txt` : '/llms.txt'},
+      ...(llmsCandidate ? [
+        {label: 'File size', value: `${formatBytes(llmsCandidate.bytes)} (~${estimateTokens(llmsCandidate.bytes).toLocaleString()} tokens)`},
+        {label: 'H1 title', value: llmsInfo?.headings.find(h => h.level === 1)?.text || 'Missing'},
+        {label: 'Linked pages', value: String(llmsLinkCount)},
+      ] : []),
+      ...(llmsSampleLinks.length ? [{label: 'Sample index links', value: llmsSampleLinks.join(' · ')}] : []),
+      ...(agentLinkHeaders.some(h => h.rel === 'llms-txt') ? [{label: 'HTTP Link header', value: 'rel="llms-txt" advertised'}] : []),
+    ];
+
+    llmsFullCheck.intel = [
+      {label: 'Checked path', value: `${origin}/llms-full.txt`},
+      ...(llmsFullValid ? [
+        {label: 'Payload size', value: `${formatBytes(llmsFullRes.bytes)}${llmsFullRes.truncated ? '+ (capped at 512 KB probe limit)' : ''}`},
+        {label: 'Est. context window', value: `~${estimateTokens(llmsFullRes.bytes).toLocaleString()}${llmsFullRes.truncated ? '+' : ''} tokens (~${Math.min(100, Math.round((estimateTokens(llmsFullRes.bytes) / 200000) * 100))}% of 200K window)`},
+      ] : [{label: 'Result', value: llmsFullRes ? `HTTP ${llmsFullRes.status}` : 'Not reachable'}]),
+    ];
+
+    const allowedAi = robotsParsed ? aiCrawlers.filter(n => !robotsParsed.blockedAiAgents.includes(n)) : aiCrawlers;
+    robotsCheck.intel = [
+      {label: 'Target path checked', value: robotsTarget},
+      {label: 'User-agent: *', value: robotsParsed?.blocksAll ? 'Disallowed' : 'Allowed'},
+      {label: 'AI crawlers allowed', value: allowedAi.join(', ') || 'None'},
+      ...(robotsParsed?.blockedAiAgents.length ? [{label: 'AI crawlers blocked', value: robotsParsed.blockedAiAgents.join(', ')}] : []),
+      {label: 'Sitemaps in robots.txt', value: robotsParsed?.sitemaps.length ? robotsParsed.sitemaps.join(', ') : 'None listed'},
+    ];
+
+    markdownCheck.intel = [
+      {label: 'Accept: text/markdown', value: mainIsMarkdown ? 'Direct Markdown URL' : (hasAcceptMarkdown ? `Supported (${formatBytes(acceptMdRes.bytes)})` : 'Returns HTML')},
+      {label: '<link rel="alternate">', value: htmlInfo?.alternateMarkdown ? `${htmlInfo.alternateMarkdown} (${hasAlternateMarkdown ? 'valid' : 'invalid'})` : 'Not declared'},
+      {label: '.md / index.md route', value: hasDotMd ? `Supported (${new URL((isUsableMarkdown(mdDotRes) ? mdDotRes : mdIndexRes).url).pathname})` : 'Not found'},
+      ...(mdTokens > 0 && !mainIsMarkdown ? [{label: 'Agent token savings', value: `${tokenSavingsPct}% smaller than raw HTML (~${mdTokens.toLocaleString()} vs ~${rawTokens.toLocaleString()} tokens)`}] : []),
+    ];
+
+    ssrCheck.intel = [
+      {label: 'HTTP status', value: `${mainRes.status} (${mainRes.contentType.split(';')[0] || 'unknown'})`},
+      {label: 'Detected platform', value: platform},
+      {label: 'Initial readable text', value: `${formatBytes(textBytes)} (~${cleanTokens.toLocaleString()} tokens)`},
+      ...(htmlInfo ? [{label: 'JS / SPA wall signals', value: (htmlInfo.hasJsWallNoscript || htmlInfo.hasEmptySpaMount) ? 'Detected' : 'None'}] : []),
+    ];
+
+    const scriptPctIntel = rawBytes > 0 ? Math.round(((htmlInfo?.scriptBytes || 0) / rawBytes) * 100) : 0;
+    noiseCheck.intel = [
+      {label: 'Raw response size', value: `${formatBytes(rawBytes)} (~${rawTokens.toLocaleString()} tokens)`},
+      {label: 'Readable text', value: `${formatBytes(textBytes)} (${Math.round(signalRatio * 100)}% of HTML)`},
+      ...(htmlInfo ? [
+        {label: 'Inline <script> bytes', value: `${formatBytes(htmlInfo.scriptBytes)} (${scriptPctIntel}%)`},
+        {label: 'Hydration JSON', value: htmlInfo.hydrationBytes ? formatBytes(htmlInfo.hydrationBytes) : '0 B'},
+      ] : []),
+      ...(mdTokens > 0 && !mainIsMarkdown ? [{label: 'Markdown alternative', value: `${formatBytes(mdBytes)} (~${mdTokens.toLocaleString()} tokens · ${tokenSavingsPct}% saved)`}] : []),
+    ];
+
+    codeExamplesCheck.intel = [
+      {label: 'Snippets inspected from', value: quickstartHop ? `1-hop Quickstart (${new URL(quickstartHop.url).pathname} · ${quickstartHop.format})` : 'Entry page'},
+      {label: 'Code blocks found', value: String(codeStats.total)},
+      ...codeStats.previews.map((p, idx) => ({label: `Snippet ${idx + 1} (${p.lang})`, value: p.line, kind: 'code'})),
+    ];
+
+    commandsCheck.intel = [
+      {label: 'Install commands', value: codeStats.installCount ? `${codeStats.installCount} found` : 'None detected'},
+      ...(codeStats.installSamples.length ? [{label: 'Install sample', value: codeStats.installSamples[0], kind: 'code'}] : []),
+      {label: 'Usage / API calls', value: codeStats.usageCount ? `${codeStats.usageCount} found` : 'None detected'},
+      ...(codeStats.usageSamples.length ? [{label: 'Usage sample', value: codeStats.usageSamples[0], kind: 'code'}] : []),
+    ];
+
+    langCheck.intel = [
+      {label: 'Tagged blocks', value: `${codeStats.taggedCount} of ${codeStats.total}`},
+      {label: 'Detected languages', value: codeStats.languages.length ? codeStats.languages.join(', ') : 'None'},
+      ...(codeStats.genericTextCount ? [{label: 'Generic text-only tags', value: `${codeStats.genericTextCount} block(s) tagged as generic "text"`}] : []),
+    ];
+
+    landmarksCheck.intel = [
+      {label: 'Landmarks', value: mainIsMarkdown ? 'Direct Markdown' : [htmlInfo?.hasMain ? '<main>' : null, htmlInfo?.hasArticle ? '<article>' : null].filter(Boolean).join(', ') || 'None'},
+      {label: 'H1 heading', value: headings.find(h => h.level === 1)?.text || 'Missing'},
+      {label: 'Section outline', value: subHeadings.length ? `${subHeadings.length} H2/H3 (${subHeadings.slice(0, 4).map(h => h.text).join(' · ')})` : 'No H2/H3 headings'},
+    ];
+
+    anchorsCheck.intel = [
+      {label: 'Anchored H2/H3', value: `${anchoredSubHeadings.length} of ${subHeadings.length}`},
+      ...(missingAnchorHeadings.length ? [{label: 'Headings missing #id', value: missingAnchorHeadings.join(' · ')}] : []),
+    ];
+
+    urlsCheck.intel = [
+      {label: 'Canonical URL', value: htmlInfo?.canonical || (mainIsMarkdown ? finalUrl : 'Missing')},
+      {label: 'Meta description', value: htmlInfo?.description ? htmlInfo.description.slice(0, 120) : 'Missing'},
+      {label: 'sitemap.xml', value: hasSitemap ? `Valid (${sitemapUrlCount} <loc> URLs)` : 'Missing or invalid'},
+    ];
+
+    openApiCheck.intel = [
+      {label: 'Checked paths', value: '/openapi.json, /openapi.yaml, HTML & llms.txt links'},
+      ...(liveOpenApi ? [{label: 'Detected spec', value: `${new URL(liveOpenApi.url).pathname}${openApiVersionMatch ? ` (OpenAPI ${openApiVersionMatch[1]})` : ''}`}] : []),
+      ...(agentLinkHeaders.some(h => h.rel === 'api-catalog') ? [{label: 'HTTP Link header', value: 'rel="api-catalog" advertised'}] : []),
+    ];
+
+    mcpCheck.intel = [
+      {label: '.well-known/mcp.json', value: liveMcp ? 'Found (HTTP 200)' : 'Not found'},
+      ...(mcpEndpoint ? [{label: 'MCP endpoint', value: mcpEndpoint}] : []),
+      ...(mcpTransport || mcpAuth ? [{label: 'Transport / Auth', value: [mcpTransport, mcpAuth ? `auth: ${mcpAuth}` : ''].filter(Boolean).join(' · ')}] : []),
+      ...(agentLinkHeaders.some(h => h.rel === 'mcp-server-card') ? [{label: 'HTTP Link header', value: 'rel="mcp-server-card" advertised'}] : []),
+    ];
+
+    extrasCheck.intel = [
+      {label: '/AGENTS.md', value: liveAgentsMd ? `Found (${formatBytes(agentsMdRes.bytes)}, ${agentsMdInfo?.headings.length || 0} headings)` : 'Not found'},
+      {label: 'Public GitHub repo', value: githubLink || 'None linked'},
+      ...(agentLinkHeaders.length ? [{label: 'Agent HTTP Link headers', value: agentLinkHeaders.map(h => h.rel).join(', ')}] : []),
+    ];
+
     const categories = [
       {
         id: 'discovery',
@@ -1642,6 +1900,30 @@ export function createDocsCheckHandler({
     let totalScore = categories.reduce((sum, cat) => sum + cat.score, 0);
     if (blocked) totalScore = Math.min(totalScore, 20);
 
+    const deductions = [];
+    for (const cat of categories) {
+      for (const check of cat.checks) {
+        const lostPoints = check.maxPoints - check.points;
+        if (lostPoints <= 0) continue;
+        deductions.push({
+          id: check.id,
+          title: check.title,
+          category: cat.title,
+          lostPoints,
+          points: check.points,
+          maxPoints: check.maxPoints,
+          status: check.status,
+          evidence: check.evidence,
+        });
+      }
+    }
+    deductions.sort((a, b) => b.lostPoints - a.lostPoints);
+
+    const topLossesText = deductions
+      .slice(0, 3)
+      .map(d => `${d.title.toLowerCase()} (-${d.lostPoints})`)
+      .join(', ');
+
     let grade;
     let verdict;
     if (blocked) {
@@ -1649,16 +1931,18 @@ export function createDocsCheckHandler({
       verdict = 'Plain HTTP requests hit a bot wall or auth gate, so coding agents cannot read these docs.';
     } else if (totalScore >= 80) {
       grade = 'Agent-ready';
-      verdict = 'Coding agents can discover, fetch, and copy working code from these docs with low friction.';
+      verdict = deductions.length
+        ? `Strong agent readiness (${totalScore}/100). Remaining deductions: ${topLossesText}.`
+        : 'Every agent readiness check passed. Coding agents can discover, read, and run examples with zero friction.';
     } else if (totalScore >= 60) {
       grade = 'Usable with friction';
-      verdict = 'Agents can read these docs, but missing Markdown, index files, or specs still waste tokens and cause guesses.';
+      verdict = `Usable by coding agents (${totalScore}/100), held back mainly by ${topLossesText}.`;
     } else if (totalScore >= 40) {
       grade = 'Needs work';
-      verdict = 'Agents have to scrape noisy HTML or hunt for examples. A few targeted fixes will cut failures fast.';
+      verdict = `Agents face high friction (${totalScore}/100). Biggest gaps: ${topLossesText}.`;
     } else {
       grade = 'Hostile to agents';
-      verdict = 'Coding agents will struggle to index, parse, or run anything from this page without human babysitting.';
+      verdict = `Coding agents will struggle to parse or run anything here (${totalScore}/100). Top blockers: ${topLossesText}.`;
     }
 
     // Build prioritized fix list from every non-passing check
@@ -1750,9 +2034,11 @@ export function createDocsCheckHandler({
         if (check.status === 'pass') continue;
         const template = fixCatalog[check.id];
         if (!template) continue;
+        const potentialPoints = Math.max(0, check.maxPoints - check.points);
         fixes.push({
           id: check.id,
           impact: check.status === 'fail' ? template.impact : (template.impact === 'high' ? 'medium' : 'low'),
+          potentialPoints,
           category: cat.title,
           title: template.title,
           detail: template.detail,
@@ -1761,26 +2047,33 @@ export function createDocsCheckHandler({
         });
       }
     }
-    fixes.sort((a, b) => impactOrder[a.impact] - impactOrder[b.impact]);
+    fixes.sort((a, b) => (b.potentialPoints - a.potentialPoints) || (impactOrder[a.impact] - impactOrder[b.impact]));
 
     const allChecks = categories.flatMap(c => c.checks);
     return json(response, 200, {
       ok: true,
+      aiUsed: false,
       url: normalized.url.href,
       finalUrl,
       host: finalParsed.hostname,
       title: htmlInfo?.title || finalParsed.hostname,
+      platform,
       checkedAt: new Date(timestamp).toISOString(),
       score: totalScore,
       grade,
       verdict,
       blocked,
+      deductions,
+      agentLinkHeaders,
       metrics: {
         rawBytes,
         textBytes,
         signalRatio: Math.round(signalRatio * 100),
         rawTokens,
         cleanTokens,
+        markdownBytes: mdBytes,
+        markdownTokens: mdTokens,
+        tokenSavingsPct,
         checksPassed: allChecks.filter(c => c.status === 'pass').length,
         checksWarned: allChecks.filter(c => c.status === 'warn').length,
         checksFailed: allChecks.filter(c => c.status === 'fail').length,

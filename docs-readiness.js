@@ -25,22 +25,28 @@
 
   const sampleReport = {
     ok: true,
+    aiUsed: false,
     isExample: true,
     url: 'https://docs.acme-cloud.example/quickstart',
     finalUrl: 'https://docs.acme-cloud.example/quickstart',
     host: 'docs.acme-cloud.example',
     title: 'Quickstart — Acme Cloud Docs',
+    platform: 'Next.js',
     checkedAt: '2026-12-10T18:00:00.000Z',
     score: 54,
     grade: 'Needs work',
-    verdict: 'Agents can read the quickstart, but missing /llms.txt, no Markdown route, and heavy HTML bloat waste tokens and cause guesswork.',
+    verdict: 'Agents face high friction (54/100). Biggest gaps: llms.txt index (-14), clean markdown per page (-12), llms-full.txt bundle (-5).',
     blocked: false,
+    agentLinkHeaders: [],
     metrics: {
       rawBytes: 184320,
       textBytes: 12900,
       signalRatio: 7,
       rawTokens: 46080,
       cleanTokens: 3225,
+      markdownBytes: 0,
+      markdownTokens: 0,
+      tokenSavingsPct: 0,
       checksPassed: 8,
       checksWarned: 3,
       checksFailed: 4,
@@ -63,6 +69,10 @@
             maxPoints: 14,
             evidence: '/llms.txt returned HTTP 200 with HTML instead of plain text (soft 404).',
             why: 'Soft-404 HTML traps agents into stuffing an error page or app shell into context.',
+            intel: [
+              {label: 'Checked paths', value: '/llms.txt'},
+              {label: 'Result', value: 'HTTP 200 text/html (41 KB SPA shell)'},
+            ],
           },
           {
             id: 'llms-full',
@@ -98,6 +108,11 @@
             maxPoints: 12,
             evidence: 'No Markdown via Accept: text/markdown, <link rel="alternate" type="text/markdown">, or .md URL.',
             why: 'Coding agents waste thousands of tokens scraping raw HTML when Markdown is missing.',
+            intel: [
+              {label: 'Accept: text/markdown', value: 'Returns HTML'},
+              {label: '<link rel="alternate">', value: 'Not declared'},
+              {label: '.md / index.md route', value: 'Not found'},
+            ],
           },
           {
             id: 'ssr-content',
@@ -116,6 +131,11 @@
             maxPoints: 6,
             evidence: 'Only 7% readable text (180 KB raw HTML, 48% scripts); ~46,080 raw tokens for ~3,225 text tokens.',
             why: 'Heavy JS bundles and hydration blobs burn context window on every page fetch.',
+            intel: [
+              {label: 'Raw response size', value: '180 KB (~46,080 tokens)'},
+              {label: 'Readable text', value: '13 KB (7% of HTML)'},
+              {label: 'Inline <script> bytes', value: '86 KB (48%)'},
+            ],
           },
         ],
       },
@@ -229,6 +249,7 @@
       {
         id: 'llms-txt',
         impact: 'high',
+        potentialPoints: 14,
         category: 'Discovery & agent index',
         title: 'Publish a real /llms.txt index at the docs root',
         detail: 'Return plain text/markdown (never a 200 HTML soft-404) with an H1 name, a one-line summary, and grouped markdown links to your quickstart, core guides, and API reference.',
@@ -238,22 +259,16 @@
       {
         id: 'markdown-version',
         impact: 'high',
+        potentialPoints: 12,
         category: 'Clean Markdown & HTML noise',
         title: 'Serve clean Markdown for every docs page',
         detail: 'Support Accept: text/markdown content negotiation or a .md sibling URL for each page, and advertise it with <link rel="alternate" type="text/markdown" href="..."> so agents skip HTML chrome.',
         evidence: 'No Markdown via Accept: text/markdown, <link rel="alternate" type="text/markdown">, or .md URL.',
       },
       {
-        id: 'signal-noise',
-        impact: 'medium',
-        category: 'Clean Markdown & HTML noise',
-        title: 'Trim HTML and hydration payload bloat',
-        detail: 'Keep inline script/hydration JSON out of docs pages or serve a Markdown route so agents do not burn thousands of tokens on layout chrome.',
-        evidence: 'Only 7% readable text (180 KB raw HTML, 48% scripts); ~46,080 raw tokens for ~3,225 text tokens.',
-      },
-      {
         id: 'openapi-spec',
         impact: 'low',
+        potentialPoints: 5,
         category: 'Agent extras (MCP, OpenAPI, rules)',
         title: 'Expose an OpenAPI spec at /openapi.json or /openapi.yaml',
         detail: 'Publish your OpenAPI schema at a stable URL and link it from /llms.txt so agents generate exact API payloads.',
@@ -262,10 +277,20 @@
       {
         id: 'mcp-support',
         impact: 'low',
+        potentialPoints: 5,
         category: 'Agent extras (MCP, OpenAPI, rules)',
         title: 'Add a read-only docs MCP server (or document it clearly)',
         detail: 'A hosted docs MCP endpoint lets Cursor and Claude Code search your docs directly inside the editor.',
         evidence: 'No /.well-known/mcp.json or MCP server documentation found.',
+      },
+      {
+        id: 'signal-noise',
+        impact: 'medium',
+        potentialPoints: 3,
+        category: 'Clean Markdown & HTML noise',
+        title: 'Trim HTML and hydration payload bloat',
+        detail: 'Keep inline script/hydration JSON out of docs pages or serve a Markdown route so agents do not burn thousands of tokens on layout chrome.',
+        evidence: 'Only 7% readable text (180 KB raw HTML, 48% scripts); ~46,080 raw tokens for ~3,225 text tokens.',
       },
     ],
     probed: [
@@ -280,6 +305,7 @@
 
   let current = null;
   let activeTab = 'scorecard';
+  let activeFilter = 'all';
   let runID = 0;
   let checkedFixes = new Set();
 
@@ -315,7 +341,74 @@
     return 'warn';
   }
 
-  function renderScorecard(report) {
+  function getDeductions(report) {
+    if (Array.isArray(report.deductions) && report.deductions.length) return report.deductions;
+    const out = [];
+    for (const cat of report.categories || []) {
+      for (const check of cat.checks || []) {
+        const lostPoints = Math.max(0, Number(check.maxPoints || 0) - Number(check.points || 0));
+        if (lostPoints <= 0) continue;
+        out.push({
+          id: check.id,
+          title: check.title,
+          category: cat.title,
+          lostPoints,
+          points: check.points,
+          maxPoints: check.maxPoints,
+          status: check.status,
+          evidence: check.evidence,
+        });
+      }
+    }
+    return out.sort((a, b) => b.lostPoints - a.lostPoints);
+  }
+
+  function renderDeductions(report) {
+    const deductions = getDeductions(report);
+    if (!deductions.length) {
+      return `<div class="deductions-head"><h3>Why ${Number(report.score)}/100</h3><span class="meta-chip">0 points lost</span></div>
+        <p class="check-evidence">All 15 checks passed with no deductions.</p>`;
+    }
+    const totalLost = deductions.reduce((sum, d) => sum + d.lostPoints, 0);
+    const rows = deductions
+      .map(
+        (d) => `<li class="deduction-item" data-status="${esc(d.status)}">
+          <span class="deduction-pts">-${d.lostPoints} pts</span>
+          <button type="button" class="deduction-jump" data-jump-check="${esc(d.id)}">
+            <span class="deduction-title">${esc(d.title)}</span>
+            <span class="deduction-ev"> — ${esc(d.evidence)}</span>
+          </button>
+        </li>`,
+      )
+      .join('');
+    return `<div class="deductions-head">
+        <h3>Why ${Number(report.score)}/100 — where ${totalLost} pts were lost</h3>
+        <span class="meta-chip">Click any item to inspect data</span>
+      </div>
+      <ul class="deductions-list">${rows}</ul>`;
+  }
+
+  function renderIntel(check) {
+    const items = Array.isArray(check.intel) ? check.intel.filter((item) => item && item.label && item.value) : [];
+    if (!items.length) return '';
+    const openAttr = check.status !== 'pass' ? ' open' : '';
+    const rows = items
+      .map((item) => {
+        const val = item.kind === 'code' ? `<code>${esc(item.value)}</code>` : esc(item.value);
+        return `<dt>${esc(item.label)}</dt><dd>${val}</dd>`;
+      })
+      .join('');
+    return `<details class="check-intel"${openAttr}>
+      <summary>Inspect data (${items.length})</summary>
+      <dl class="intel-grid">${rows}</dl>
+    </details>`;
+  }
+
+  function renderScorecard(report, filter = activeFilter) {
+    const allChecks = (report.categories || []).flatMap((cat) => cat.checks || []);
+    const attentionCount = allChecks.filter((c) => c.status !== 'pass').length;
+    const passedCount = allChecks.filter((c) => c.status === 'pass').length;
+
     const bars = report.categories
       .map((cat) => {
         const pct = cat.maxScore ? Math.round((cat.score / cat.maxScore) * 100) : 0;
@@ -323,20 +416,37 @@
       })
       .join('');
 
+    const filters = `<div class="filter-row" role="group" aria-label="Filter checks">
+      <button type="button" class="filter-btn" data-filter="all" aria-pressed="${filter === 'all'}">All checks (${allChecks.length})</button>
+      <button type="button" class="filter-btn" data-filter="attention" aria-pressed="${filter === 'attention'}">Needs attention (${attentionCount})</button>
+      <button type="button" class="filter-btn" data-filter="pass" aria-pressed="${filter === 'pass'}">Passed (${passedCount})</button>
+    </div>`;
+
     const blocks = report.categories
       .map((cat) => {
-        const rows = cat.checks
-          .map(
-            (check) => `<li class="check-row">
+        const visibleChecks = cat.checks.filter((check) => {
+          if (filter === 'attention') return check.status !== 'pass';
+          if (filter === 'pass') return check.status === 'pass';
+          return true;
+        });
+        if (!visibleChecks.length) return '';
+        const rows = visibleChecks
+          .map((check) => {
+            const lost = Math.max(0, Number(check.maxPoints || 0) - Number(check.points || 0));
+            return `<li class="check-row" id="check-${esc(check.id)}" data-status="${esc(check.status)}">
               <span class="pill pill-${esc(check.status)}">${esc(check.status)}</span>
               <div>
                 <div class="check-title">${esc(check.title)}</div>
                 <p class="check-evidence">${esc(check.evidence)}</p>
                 <p class="check-why">${esc(check.why)}</p>
+                ${renderIntel(check)}
               </div>
-              <span class="check-pts">${check.points}/${check.maxPoints}</span>
-            </li>`,
-          )
+              <div class="check-pts-wrap">
+                <span class="check-pts">${check.points}/${check.maxPoints}</span>
+                ${lost > 0 ? `<span class="check-lost">-${lost} pts</span>` : ''}
+              </div>
+            </li>`;
+          })
           .join('');
         return `<section class="category-block">
           <div class="category-head">
@@ -348,13 +458,29 @@
       })
       .join('');
 
-    return `<div class="cat-bars"><ul class="cat-bars-list">${bars}</ul></div>${blocks}`;
+    return `<div class="cat-bars"><ul class="cat-bars-list">${bars}</ul></div>${filters}${blocks || '<p class="check-evidence">No checks match this filter.</p>'}`;
+  }
+
+  function wireScorecardFilters() {
+    const scorecardPane = $('pane-scorecard');
+    if (!scorecardPane || !current) return;
+    for (const btn of scorecardPane.querySelectorAll('.filter-btn')) {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter || 'all';
+        scorecardPane.innerHTML = renderScorecard(current, activeFilter);
+        wireScorecardFilters();
+      });
+    }
   }
 
   function updateFixProgress() {
     if (!current) return;
     const total = current.fixes.length;
     const done = checkedFixes.size;
+    const totalPts = current.fixes.reduce((sum, f) => sum + Number(f.potentialPoints || 0), 0);
+    const donePts = current.fixes
+      .filter((f) => checkedFixes.has(f.id))
+      .reduce((sum, f) => sum + Number(f.potentialPoints || 0), 0);
     const progress = $('fix-progress');
     const label = $('fix-progress-label');
     if (progress) {
@@ -362,7 +488,9 @@
       progress.value = done;
     }
     if (label) {
-      label.textContent = total ? `${done} of ${total} fixes checked off` : 'No fixes required';
+      if (!total) label.textContent = 'No fixes required';
+      else if (totalPts > 0) label.textContent = `${done} of ${total} fixes checked off (+${donePts} of +${totalPts} pts)`;
+      else label.textContent = `${done} of ${total} fixes checked off`;
     }
   }
 
@@ -375,6 +503,7 @@
         const boxId = `fix-item-${idx}`;
         const checked = checkedFixes.has(fix.id) ? ' checked' : '';
         const tone = fix.impact === 'high' ? 'fail' : fix.impact === 'medium' ? 'warn' : 'pass';
+        const ptsBadge = fix.potentialPoints ? `<span class="pts-gain">+${fix.potentialPoints} pts</span>` : '';
         const snippet = fix.snippet ? `<pre class="fix-snippet"><code>${esc(fix.snippet)}</code></pre>` : '';
         return `<li class="fix-row">
           <input type="checkbox" id="${boxId}" data-fix-id="${esc(fix.id)}"${checked} />
@@ -384,7 +513,10 @@
             <p class="check-why">Observed: ${esc(fix.evidence)}</p>
             ${snippet}
           </div>
-          <span class="pill pill-${tone}">${esc(fix.impact)}</span>
+          <div class="fix-badges">
+            ${ptsBadge}
+            <span class="pill pill-${tone}">${esc(fix.impact)}</span>
+          </div>
         </li>`;
       })
       .join('');
@@ -431,6 +563,7 @@
 
   function renderReport(report) {
     current = report;
+    activeFilter = 'all';
     checkedFixes = new Set();
 
     const label = $('report-label');
@@ -438,8 +571,8 @@
     const note = $('report-note');
     if (note) {
       note.textContent = report.isExample
-        ? 'Sample output · no network calls made'
-        : `Checked ${report.probed?.length || 0} URLs · no AI calls`;
+        ? 'Sample output · 0 AI tokens used · no network calls'
+        : `0 AI tokens used · Checked ${report.probed?.length || 0} URLs via deterministic HTTP`;
     }
 
     const titleEl = $('report-title');
@@ -451,7 +584,12 @@
       const urlLink = href === '#'
         ? esc(report.finalUrl || report.url)
         : `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(report.finalUrl || report.url)}</a>`;
-      metaEl.innerHTML = `${urlLink}`;
+      const chips = [];
+      if (report.platform) chips.push(`<span class="meta-chip">${esc(report.platform)}</span>`);
+      if (Array.isArray(report.agentLinkHeaders) && report.agentLinkHeaders.length) {
+        chips.push(`<span class="meta-chip">${report.agentLinkHeaders.length} agent Link headers</span>`);
+      }
+      metaEl.innerHTML = `${urlLink}${chips.join('')}`;
     }
 
     const verdictEl = $('report-verdict');
@@ -466,16 +604,51 @@
     const strip = $('metrics-strip');
     if (strip && report.metrics) {
       const m = report.metrics;
+      const contextMain = m.markdownTokens
+        ? `~${Number(m.markdownTokens).toLocaleString()} md vs ~${Number(m.rawTokens).toLocaleString()} HTML`
+        : `~${Number(m.cleanTokens).toLocaleString()} text / ~${Number(m.rawTokens).toLocaleString()} HTML`;
+      const contextSub = m.markdownTokens && m.tokenSavingsPct
+        ? `Est. agent read cost · Markdown saves ${m.tokenSavingsPct}%`
+        : 'Est. tokens an agent reads (this check uses 0 AI tokens)';
       strip.innerHTML = `
-        <div class="metric-box"><span class="metric-label">Checks</span><span class="metric-value">${m.checksPassed} pass · ${m.checksWarned} warn · ${m.checksFailed} fail</span></div>
-        <div class="metric-box"><span class="metric-label">HTML signal</span><span class="metric-value">${m.signalRatio}% text (${formatBytes(m.textBytes)})</span></div>
-        <div class="metric-box"><span class="metric-label">Est. tokens</span><span class="metric-value">~${Number(m.cleanTokens).toLocaleString()} clean / ~${Number(m.rawTokens).toLocaleString()} raw</span></div>
-        <div class="metric-box"><span class="metric-label">Code &amp; index</span><span class="metric-value">${m.codeBlockCount} snippets · ${m.llmsLinkCount} llms links</span></div>
+        <div class="metric-box"><span class="metric-label">Checks</span><span class="metric-value">${m.checksPassed} pass · ${m.checksWarned} warn · ${m.checksFailed} fail</span><span class="metric-sub">15 deterministic checks</span></div>
+        <div class="metric-box"><span class="metric-label">HTML signal</span><span class="metric-value">${m.signalRatio}% text (${formatBytes(m.textBytes)})</span><span class="metric-sub">of ${formatBytes(m.rawBytes)} raw response</span></div>
+        <div class="metric-box"><span class="metric-label">Agent context cost</span><span class="metric-value">${contextMain}</span><span class="metric-sub">${contextSub}</span></div>
+        <div class="metric-box"><span class="metric-label">Code &amp; index</span><span class="metric-value">${m.codeBlockCount} snippets · ${m.llmsLinkCount} llms links</span><span class="metric-sub">${m.headingCount || 0} headings parsed</span></div>
       `;
     }
 
+    const breakdownEl = $('score-breakdown');
+    if (breakdownEl) {
+      breakdownEl.innerHTML = renderDeductions(report);
+      breakdownEl.hidden = false;
+      for (const btn of breakdownEl.querySelectorAll('[data-jump-check]')) {
+        btn.addEventListener('click', () => {
+          const checkId = btn.dataset.jumpCheck;
+          selectTab('scorecard');
+          if (activeFilter === 'pass') {
+            activeFilter = 'all';
+            const pane = $('pane-scorecard');
+            if (pane) {
+              pane.innerHTML = renderScorecard(current, activeFilter);
+              wireScorecardFilters();
+            }
+          }
+          const target = $(`check-${checkId}`);
+          if (target) {
+            const details = target.querySelector('details');
+            if (details) details.open = true;
+            target.scrollIntoView({behavior: 'smooth', block: 'center'});
+          }
+        });
+      }
+    }
+
     const scorecardPane = $('pane-scorecard');
-    if (scorecardPane) scorecardPane.innerHTML = renderScorecard(report);
+    if (scorecardPane) {
+      scorecardPane.innerHTML = renderScorecard(report, activeFilter);
+      wireScorecardFilters();
+    }
 
     const fixesPane = $('pane-fixes');
     if (fixesPane) {
@@ -506,26 +679,42 @@
   }
 
   function toMarkdown(report) {
+    const deductions = getDeductions(report);
     const lines = [
       `# Docs Readiness Check: ${report.title || report.host}`,
       '',
       `- URL: ${report.finalUrl || report.url}`,
+      ...(report.platform ? [`- Platform: ${report.platform}`] : []),
       `- Score: ${report.score}/100 (${report.grade})`,
+      `- AI tokens used by audit: 0 (deterministic HTTP + HTML/Markdown analysis)`,
       `- Verdict: ${report.verdict}`,
       '',
-      '## Scorecard',
     ];
+    if (deductions.length) {
+      lines.push('## Where points were lost');
+      for (const d of deductions) {
+        lines.push(`- -${d.lostPoints} pts: ${d.title} (${d.points}/${d.maxPoints}) — ${d.evidence}`);
+      }
+      lines.push('');
+    }
+    lines.push('## Scorecard');
     for (const cat of report.categories) {
       lines.push(`### ${cat.title} (${cat.score}/${cat.maxScore})`);
       for (const c of cat.checks) {
         lines.push(`- [${c.status.toUpperCase()}] ${c.title} (${c.points}/${c.maxPoints}): ${c.evidence}`);
+        if (Array.isArray(c.intel)) {
+          for (const item of c.intel) {
+            lines.push(`  - ${item.label}: ${item.value}`);
+          }
+        }
       }
       lines.push('');
     }
     if (report.fixes.length) {
-      lines.push('## Prioritized Fix List');
+      lines.push('## Fix List');
       for (const fix of report.fixes) {
-        lines.push(`- [ ] [${fix.impact.toUpperCase()}] ${fix.title} — ${fix.detail}`);
+        const pts = fix.potentialPoints ? ` (+${fix.potentialPoints} pts)` : '';
+        lines.push(`- [ ] [${fix.impact.toUpperCase()}]${pts} ${fix.title} — ${fix.detail}`);
       }
       lines.push('');
     }

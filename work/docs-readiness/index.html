@@ -37,8 +37,8 @@
   <link rel="icon" href="/favicon.svg?v=bac076b77037" type="image/svg+xml" sizes="any" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=ad7a2aa870eb" sizes="180x180" />
   <script src="/gallery.js?v=acd2d316f20c" defer></script>
-  <link rel="stylesheet" href="/docs-readiness.css?v=853fe0eaa2ec" />
-  <script src="/docs-readiness.js?v=3bfca306a058" defer></script>
+  <link rel="stylesheet" href="/docs-readiness.css?v=82f6a558d6c0" />
+  <script src="/docs-readiness.js?v=73425cef4a07" defer></script>
   <script src="/work-sections.js?v=3229b9be4b75" defer></script>
   <script src="/motion.js?v=56eaf3ab6922" defer></script>
   <script src="/work-with-me.js?v=5efba59ecfba" defer></script>
@@ -84,7 +84,7 @@
   <header class="work-heading"><h1 id="docs-title" tabindex="-1">Docs Readiness Check</h1><span class="wip">Work in progress</span></header>
   <p class="lede">
     Paste a public documentation URL to see how well coding agents like Cursor and Claude Code can discover,
-    read, and copy working code from it — with a prioritized fix list.
+    read, and copy working code from it.
   </p>
   <div id="dr">
     <form class="form-box" id="docs-form" novalidate>
@@ -119,7 +119,7 @@
       </div>
       <div class="hint-row">
         <p class="hint" id="input-hint">
-          Checks llms.txt, Markdown routes, HTML noise, quickstart code, structure, and agent specs. No AI calls.
+          100% deterministic HTTP checks — zero AI calls or tokens used. Checks llms.txt, Markdown routes, HTML noise, quickstart code, structure, and agent specs.
         </p>
         <button class="text-button example-cta" type="button" id="example">
           See an example audit
@@ -130,7 +130,7 @@
     <div class="result-shell" id="results" hidden>
       <div class="section-bar">
         <p class="eyebrow" id="report-label">Example audit</p>
-        <p class="meta" id="report-note">Deterministic HTTP checks · no AI calls</p>
+        <p class="meta" id="report-note">0 AI tokens used · deterministic HTTP checks</p>
       </div>
       <article class="report" id="report" aria-labelledby="report-title">
         <header class="report-head">
@@ -158,6 +158,7 @@
           </div>
         </header>
         <div class="metrics-strip" id="metrics-strip"></div>
+        <div class="deductions-box" id="score-breakdown" hidden></div>
         <div class="tabbar" role="tablist" aria-label="Docs readiness sections">
           <button role="tab" id="tab-scorecard" aria-controls="pane-scorecard" aria-selected="true">Scorecard</button
           ><button role="tab" id="tab-fixes" aria-controls="pane-fixes" aria-selected="false" tabindex="-1">

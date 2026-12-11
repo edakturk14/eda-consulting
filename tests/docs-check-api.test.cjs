@@ -406,3 +406,46 @@ test('closes quoted code fences when blockquote ends and ignores 4-space-indente
   assert.equal(repoCheck.status, 'warn');
   assert.match(repoCheck.evidence, /GitHub/i);
 });
+
+test('returns platform, deductions, per-check intel, agent Link headers, and fair Markdown noise partial credit', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const noisyHtml = `<!doctype html><html><head><title>Hyperlane-style Docs</title><meta name="description" content="Mintlify docs"><link rel="canonical" href="https://docs.mint.example/"><link rel="alternate" type="text/markdown" href="/index.md"><script>window.__MINTLIFY__="${'x'.repeat(25000)}";</script></head><body><main><h1>Introduction</h1><p>Welcome to Mintlify docs for agents.</p><pre language="text"><code language="text">cli init</code></pre><h2 id="start">Start</h2><h2>Unanchored</h2></main></body></html>`;
+  const cleanMd = '# Introduction\n\nWelcome to Mintlify docs for agents.\n\n```bash\nnpm install my-sdk\n```\n\n```ts\nimport { client } from "my-sdk";\nclient.run();\n```\n';
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url, opts) => {
+      if (url === 'https://docs.mint.example/' && /^text\/markdown/i.test(opts?.headers?.Accept || opts?.headers?.accept || '')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Map([
+            ['content-type', 'text/markdown; charset=utf-8'],
+            ['link', '<https://docs.mint.example/llms.txt>; rel="llms-txt", <https://docs.mint.example/style.css>; rel="preload"'],
+          ]),
+          text: async () => cleanMd,
+        };
+      }
+      if (url === 'https://docs.mint.example/') return fakeResponse(noisyHtml);
+      if (url === 'https://docs.mint.example/index.md') return fakeResponse(cleanMd, {contentType: 'text/markdown'});
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.mint.example/'}), res);
+  assert.equal(res.statusCode, 200);
+  const data = res.json();
+  assert.equal(data.aiUsed, false);
+  assert.equal(data.platform, 'Mintlify');
+  assert.equal(data.agentLinkHeaders.length, 1);
+  assert.equal(data.agentLinkHeaders[0].rel, 'llms-txt');
+  assert.ok(data.metrics.markdownTokens > 0);
+  assert.ok(data.metrics.tokenSavingsPct >= 90);
+  const noise = data.categories[1].checks.find(c => c.id === 'signal-noise');
+  assert.equal(noise.status, 'warn');
+  assert.equal(noise.points, 3);
+  assert.ok(Array.isArray(noise.intel) && noise.intel.length >= 3);
+  assert.ok(Array.isArray(data.deductions) && data.deductions.length > 0);
+  assert.ok(data.deductions[0].lostPoints >= data.deductions[data.deductions.length - 1].lostPoints);
+  assert.ok(data.fixes.every(f => typeof f.potentialPoints === 'number'));
+});
