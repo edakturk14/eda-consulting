@@ -973,6 +973,12 @@ export function createDocsCheckHandler({
         accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         timeoutMs: defaultTimeoutMs,
       });
+      if (mainRes.status === 406) {
+        mainRes = await safeFetch(normalized.url.href, {
+          accept: 'text/markdown,text/plain;q=0.9,*/*;q=0.5',
+          timeoutMs: defaultTimeoutMs,
+        });
+      }
       probed.push({
         label: 'Submitted page',
         url: mainRes.url,
