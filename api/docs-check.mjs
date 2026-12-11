@@ -632,13 +632,18 @@ function analyzeMarkdown(markdown, baseUrl = '') {
 
 function parseLinkHeaders(headerValue, baseUrl) {
   const results = [];
-  for (const part of String(headerValue || '').split(',')) {
-    const urlMatch = part.match(/<([^>]+)>/);
-    const relMatch = part.match(/;\s*rel\s*=\s*"?([^";\s]+)"?/i);
-    if (!urlMatch || !relMatch) continue;
-    let resolved = urlMatch[1].trim();
+  const raw = String(headerValue || '');
+  for (const match of raw.matchAll(/<([^>]+)>([^<]*)/g)) {
+    const href = match[1].trim();
+    const params = match[2];
+    const relMatch = params.match(/;\s*rel\s*=\s*(?:"([^"]+)"|([^;,\s]+))/i);
+    if (!relMatch) continue;
+    let resolved = href;
     try { resolved = new URL(resolved, baseUrl).href; } catch { continue; }
-    results.push({rel: relMatch[1].toLowerCase(), url: resolved});
+    const rels = (relMatch[1] || relMatch[2] || '').trim().split(/\s+/).filter(Boolean);
+    for (const rel of rels) {
+      results.push({rel: rel.toLowerCase(), url: resolved});
+    }
   }
   return results;
 }
