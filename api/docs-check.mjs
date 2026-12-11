@@ -540,7 +540,13 @@ function analyzeMarkdown(markdown, baseUrl = '') {
   const flushFence = () => {
     const body = fenceLines.join('\n').trim();
     if (body.length >= 10) {
-      codeBlocks.push({text: body, language: fenceLang});
+      const normalizedLang = String(fenceLang || '').trim().toLowerCase();
+      const isGenericText = /^(?:text|plaintext|plain|none|nohighlight)$/.test(normalizedLang);
+      codeBlocks.push({
+        text: body,
+        language: isGenericText ? '' : normalizedLang,
+        rawLanguage: normalizedLang,
+      });
     }
     inFence = false;
     fenceChar = '';
