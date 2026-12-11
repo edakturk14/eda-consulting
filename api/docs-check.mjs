@@ -173,7 +173,8 @@ function pinnedHttpGet(url, records, {accept, timeoutMs, maxBytes}) {
         const contentType = String(res.headers['content-type'] || '');
         const location = res.headers.location ? String(res.headers.location) : null;
         if (status >= 300 && status < 400) {
-          res.resume();
+          res.destroy();
+          req.destroy();
           return finish(null, {ok: false, status, url: url.href, contentType, location, text: '', bytes: 0, truncated: false});
         }
         const encodings = String(res.headers['content-encoding'] || '')
