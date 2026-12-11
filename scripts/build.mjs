@@ -22,9 +22,13 @@ async function versionAssets(template) {
   return template;
 }
 const template = await versionAssets(layout.replace('{{routeAssets}}', '<script src="/navigation.js" defer></script>'));
-// Use full document navigation on the tool page so Back restores its form and handlers.
-const toolTemplate = await versionAssets(layout.replace('{{routeAssets}}',
-  '<link rel="stylesheet" href="/release-brief.css" />\n  <script src="/release-brief.js" defer></script>'));
+// Use full document navigation on tool pages so Back restores their form and handlers.
+const toolTemplates = {
+  'release-brief': await versionAssets(layout.replace('{{routeAssets}}',
+    '<link rel="stylesheet" href="/release-brief.css" />\n  <script src="/release-brief.js" defer></script>')),
+  'docs-readiness': await versionAssets(layout.replace('{{routeAssets}}',
+    '<link rel="stylesheet" href="/docs-readiness.css" />\n  <script src="/docs-readiness.js" defer></script>')),
+};
 const thumbnails = await loadThumbnails(root, items);
 const external = (url, label, className = '') => `<a${className ? ` class="${className}"` : ''} href="${escape(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 
@@ -122,7 +126,7 @@ function portfolio(section) {
 }
 
 for (const page of pages) {
-  let content = ['home', 'experience', 'work-with-me', 'release-brief'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
+  let content = ['home', 'experience', 'work-with-me', 'release-brief', 'docs-readiness'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
   if (page.id === 'home') content = content.replace('{{homeProjects}}', homeProjects()).replace('{{latestWriting}}', latestWriting());
   if (page.id === 'work-with-me') {
     content = content.replace('{{serviceOptions}}', services.map(service => `<option value="${escape(service.name)}">${escape(service.name)}</option>`).join(''));
@@ -139,7 +143,7 @@ for (const page of pages) {
   const navigationPages = [...pages.filter(item => !item.parent && !['experience', 'home'].includes(item.id)), pages.find(item => item.id === 'home')];
   const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === (page.parent || page.id) ? ' aria-current="page"' : ''}><svg class="nav-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg><span>${item.label}</span></a>`).join('\n');
   const values = {content, navigation, year:new Date().getUTCFullYear(), title:escape(page.title), description:escape(page.description), origin, canonical:`${origin}${page.path}`, siteName:escape(studio.name), socialImage:escape(`${origin}${social.image}`), socialAlt:escape(social.alt), socialWidth:social.width, socialHeight:social.height, structuredData:structuredData(page)};
-  const html = (page.id === 'release-brief' ? toolTemplate : template).replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
+  const html = (toolTemplates[page.id] || template).replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
   const directory = new URL(`.${page.path}`, root);
   await mkdir(directory, {recursive:true});
   await writeFile(new URL('index.html', directory), html);

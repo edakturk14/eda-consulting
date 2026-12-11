@@ -23,13 +23,14 @@ export const items = [
   {id:'ethgunu-stage',section:'work',group:'talks',title:'SpeedRunEthereum',meta:'ETHGünü, Istanbul · 2023',image:'assets/talk-ethgunu.jpg',alt:'Eda presenting at ETHGünü',ratio:.9,links:[['Watch the talk','https://streameth.org/watch/65b8f8d0a5b2d09b88ec1209']]},
   {id:'fireside',section:'work',group:'talks',title:'Fireside chat with Aya Miyaguchi',meta:'ETHGünü, Istanbul · 2023',image:'assets/g-fireside.jpg',alt:'Eda hosting a fireside chat with Aya Miyaguchi',ratio:1.2,links:[['Watch the conversation','https://streameth.org/watch/65b8f8cea5b2d09b88ec1055']]},
   {id:'release-brief',section:'work',group:'tools',title:'Release Brief',meta:'AI tool · Developer marketing',image:'assets/release-brief.svg',alt:'GitHub release notes and pull requests become a release brief.',description:'Turn a GitHub release into a short plan for what to announce, who to reach, and what to show developers.',links:[['Try Release Brief','/work/release-brief/']]},
+  {id:'docs-readiness',section:'work',group:'tools',title:'Docs Readiness Check',meta:'Free audit · Agent readiness',image:'assets/docs-readiness.svg',alt:'A documentation site checked for llms.txt, Markdown routes, and quickstart snippets becomes an agent readiness score and fix list.',description:'Score a public docs URL on how well coding agents can discover, parse, and run it.',links:[['Try Docs Readiness Check','/work/docs-readiness/']]},
   {id:'warp-routes-workshop',section:'work',group:'talks',title:'Build with Hyperlane Warp Routes',meta:'Eco’s Build Onchain series · 2025',image:'assets/talk-warp-routes.jpg',fit:'contain',alt:'Eda Akturk’s Hyperlane Warp Routes workshop for Eco’s Build Onchain series.',description:'Walked developers through deploying a token bridge with Hyperlane Warp Routes.',links:[['Watch the workshop','https://www.youtube.com/watch?v=9FBxWEY2kx4&t=2s']]},
 ];
 export const workGroups = [
   {id:'community',title:'Programs & community',items:['batches','hyperlane-mcp','bg-newsletter','ethgunu','turkish-contract-course','judging','100-days']},
   {id:'videos',title:'Videos',items:['builder-show','web2-web3']},
   {id:'talks',title:'Talks & workshops',items:['ethcc-intents','ethgunu-stage','seoul-workshop','fireside','warp-routes-workshop']},
-  {id:'tools',title:'Tools',items:['release-brief']}
+  {id:'tools',title:'Tools',items:['release-brief','docs-readiness']}
 ];
 
 // Retained for future reuse; these photos are not displayed as a separate page.

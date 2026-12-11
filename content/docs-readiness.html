@@ -1,0 +1,113 @@
+<section id="toolpage" aria-labelledby="docs-title">
+  <nav class="crumb" aria-label="Breadcrumb">
+    <a href="/work/">Projects</a> / <a href="/work/#work-tools">Tools</a>
+  </nav>
+  <header class="work-heading"><h1 id="docs-title" tabindex="-1">Docs Readiness Check</h1><span class="wip">Work in progress</span></header>
+  <p class="lede">
+    Paste a public documentation URL to see how well coding agents like Cursor and Claude Code can discover,
+    read, and copy working code from it.
+  </p>
+  <div id="dr">
+    <form class="form-box" id="docs-form" novalidate>
+      <label for="docs-url">Documentation URL</label>
+      <div class="form-row">
+        <div class="field">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <path
+              d="M10 13a4.5 4.5 0 0 0 7 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.7 1.7m.1 5.7a4.5 4.5 0 0 0-7 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.7-1.7"
+            /></svg
+          ><input
+            id="docs-url"
+            name="docs-url"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            inputmode="url"
+            maxlength="600"
+            placeholder="https://docs.uniswap.org"
+            aria-describedby="input-hint status"
+          />
+        </div>
+        <button class="button-primary" type="submit" id="check-btn">Check docs</button>
+      </div>
+      <div class="hint-row">
+        <p class="hint" id="input-hint">
+          Checks llms.txt, Markdown routes, HTML noise, quickstart code, structure, and agent specs.
+        </p>
+        <button class="text-button example-cta" type="button" id="example">
+          See an example audit
+        </button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </form>
+    <div class="result-shell" id="results" hidden>
+      <div class="section-bar">
+        <p class="eyebrow" id="report-label">Example audit</p>
+        <p class="meta" id="report-note">0 AI tokens used · deterministic HTTP checks</p>
+      </div>
+      <article class="report" id="report" aria-labelledby="report-title">
+        <header class="report-head">
+          <div class="report-summary">
+            <h2 id="report-title" tabindex="-1"></h2>
+            <div class="repo-meta" id="report-meta"></div>
+            <p class="verdict" id="report-verdict"></p>
+          </div>
+          <div class="report-actions">
+            <div class="score-badge" id="score-badge" aria-live="polite"></div>
+            <button class="btn light smallbtn" type="button" id="copy">
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                aria-hidden="true"
+              >
+                <rect x="7" y="7" width="10" height="10" rx="1.5" />
+                <path d="M13 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1" /></svg
+              ><span class="copy-label">Copy report</span>
+            </button>
+          </div>
+        </header>
+        <div class="metrics-strip" id="metrics-strip"></div>
+        <div class="deductions-box" id="score-breakdown" hidden></div>
+        <div class="tabbar" role="tablist" aria-label="Docs readiness sections">
+          <button role="tab" id="tab-scorecard" aria-controls="pane-scorecard" aria-selected="true">Scorecard</button
+          ><button role="tab" id="tab-fixes" aria-controls="pane-fixes" aria-selected="false" tabindex="-1">
+            Fix list</button
+          ><button
+            role="tab"
+            id="tab-probed"
+            aria-controls="pane-probed"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Checked URLs
+          </button>
+        </div>
+        <div class="pane" role="tabpanel" id="pane-scorecard" aria-labelledby="tab-scorecard" tabindex="0"></div>
+        <div class="pane" role="tabpanel" id="pane-fixes" aria-labelledby="tab-fixes" tabindex="0" hidden></div>
+        <div
+          class="pane"
+          role="tabpanel"
+          id="pane-probed"
+          aria-labelledby="tab-probed"
+          tabindex="0"
+          hidden
+        ></div>
+      </article>
+    </div>
+    <noscript><p>Enable JavaScript to run checks and see the example audit.</p></noscript>
+    <p class="reach">Want help making your docs easier for developers and agents to use? <a href="/work-with-us/">Work with us →</a></p>
+    <div id="copy-live" class="sr-only" role="status" aria-live="polite"></div>
+  </div>
+</section>
