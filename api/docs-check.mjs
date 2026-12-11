@@ -295,10 +295,17 @@ function isMarkdownContentType(contentType = '') {
   return ct.includes('text/markdown') || ct.includes('text/x-markdown');
 }
 
-function isBotChallenge(status, text) {
+function isBotChallenge(status, text, visibleTextLength = 0, title = '') {
   if (status === 401 || status === 403 || status === 429) return true;
+  if (visibleTextLength >= 1200 && !/^(?:just a moment|attention required|access denied|checking your browser)/i.test(title.trim())) {
+    return false;
+  }
   const sample = String(text || '').slice(0, 4000);
-  return /cf-browser-verification|just a moment\.\.\.|checking your browser|attention required!\s*\|\s*cloudflare|enable javascript and cookies to continue|access denied.*akamai|captcha-delivery/i.test(sample);
+  if (/cf-browser-verification|captcha-delivery|attention required!\s*\|\s*cloudflare|enable javascript and cookies to continue/i.test(sample)) {
+    return true;
+  }
+  return /^(?:just a moment|attention required|access denied|checking your browser)/i.test(title.trim()) &&
+    /just a moment\.\.\.|checking your browser|access denied.*akamai|cloudflare/i.test(sample);
 }
 
 function decodeEntities(value) {
@@ -765,9 +772,15 @@ export function createDocsCheckHandler({
     const pathSegments = finalParsed.pathname.split('/').filter(Boolean);
     const subpathRoot = pathSegments.length ? `${origin}/${pathSegments[0]}` : null;
 
-    const blocked = isBotChallenge(mainRes.status, mainRes.text);
     const mainIsMarkdown = mainRes.ok && !isHtmlDocument(mainRes.text, mainRes.contentType) && (isMarkdownContentType(mainRes.contentType) || finalParsed.pathname.endsWith('.md'));
     const htmlInfo = mainIsMarkdown ? null : analyzeHtml(mainRes.text, finalUrl);
+    const blocked = isBotChallenge(mainRes.status, mainRes.text, htmlInfo?.fullVisibleText.length || 0, htmlInfo?.title || '');
+    if (!mainRes.ok && !blocked) {
+      return json(response, 422, {
+        ok: false,
+        error: `That URL returned HTTP ${mainRes.status}. Check the path and try an existing public docs page.`,
+      });
+    }
     const mainMdInfo = mainIsMarkdown ? analyzeMarkdown(mainRes.text) : null;
 
     // Parallel probes for discovery, markdown, sitemap, and agent extras
