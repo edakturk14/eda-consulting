@@ -442,8 +442,8 @@ test('returns platform, deductions, per-check intel, agent Link headers, and fai
   assert.ok(data.metrics.markdownTokens > 0);
   assert.ok(data.metrics.tokenSavingsPct >= 90);
   const noise = data.categories[1].checks.find(c => c.id === 'signal-noise');
-  assert.equal(noise.status, 'warn');
-  assert.equal(noise.points, 3);
+  assert.equal(noise.status, 'pass');
+  assert.equal(noise.points, 6);
   assert.ok(Array.isArray(noise.intel) && noise.intel.length >= 3);
   assert.ok(Array.isArray(data.deductions) && data.deductions.length > 0);
   assert.ok(data.deductions[0].lostPoints >= data.deductions[data.deductions.length - 1].lostPoints);
@@ -455,4 +455,46 @@ test('returns platform, deductions, per-check intel, agent Link headers, and fai
       }
     }
   }
+});
+
+test('follows robots.txt Sitemap fallback and subpath llms-full.txt', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url, opts) => {
+      const accept = String(opts?.headers?.Accept || opts?.headers?.accept || '');
+      if (url === 'https://docs.sub.example/docs/overview' && accept.includes('text/markdown')) {
+        return fakeResponse('# Overview\n\n## Install\n\n```bash\nnpm install sub-sdk\n```\n\n## Usage\n\n```ts\nimport {run} from "sub-sdk";\nawait run();\n```\n', {contentType: 'text/markdown'});
+      }
+      if (url === 'https://docs.sub.example/docs/overview') {
+        return fakeResponse('<!doctype html><html><head><title>Sub Docs</title><meta name="description" content="Docs"><link rel="canonical" href="https://docs.sub.example/docs/overview"></head><body><main><h1>Overview</h1><h2>Install</h2><h2>Usage</h2></main></body></html>');
+      }
+      if (url === 'https://docs.sub.example/docs/llms.txt') {
+        return fakeResponse('# Sub Docs\n- [Overview](https://docs.sub.example/docs/overview.md)\n', {contentType: 'text/plain'});
+      }
+      if (url === 'https://docs.sub.example/docs/llms-full.txt') {
+        return fakeResponse('# Sub Docs Full\n\n' + 'Documentation paragraph content. '.repeat(30), {contentType: 'text/plain'});
+      }
+      if (url === 'https://docs.sub.example/robots.txt') {
+        return fakeResponse('User-agent: *\nAllow: /\nSitemap: https://docs.sub.example/sitemap-index.xml\n', {contentType: 'text/plain'});
+      }
+      if (url === 'https://docs.sub.example/sitemap-index.xml') {
+        return fakeResponse('<sitemapindex><sitemap><loc>https://docs.sub.example/sitemap-0.xml</loc></sitemap></sitemapindex>', {contentType: 'application/xml'});
+      }
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.sub.example/docs/overview'}), res);
+  assert.equal(res.statusCode, 200);
+  const data = res.json();
+  const llmsFull = data.categories[0].checks.find(c => c.id === 'llms-full');
+  const stableUrls = data.categories[3].checks.find(c => c.id === 'stable-urls');
+  const anchors = data.categories[3].checks.find(c => c.id === 'section-anchors');
+  assert.equal(llmsFull.status, 'pass');
+  assert.match(llmsFull.evidence, /\/docs\/llms-full\.txt/);
+  assert.equal(stableUrls.status, 'pass');
+  assert.match(stableUrls.evidence, /\/sitemap-index\.xml/);
+  assert.equal(anchors.status, 'pass');
 });

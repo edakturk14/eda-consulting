@@ -970,7 +970,7 @@ export function createDocsCheckHandler({
     let mainRes;
     try {
       mainRes = await safeFetch(normalized.url.href, {
-        accept: 'text/html,application/xhtml+xml,text/markdown;q=0.9,*/*;q=0.5',
+        accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         timeoutMs: defaultTimeoutMs,
       });
       probed.push({
@@ -1012,9 +1012,10 @@ export function createDocsCheckHandler({
     const [
       llmsRootRes,
       llmsSubRes,
-      llmsFullRes,
+      llmsFullRootRes,
+      llmsFullSubRes,
       robotsRes,
-      sitemapRes,
+      sitemapRootRes,
       acceptMdRes,
       mdDotRes,
       mdAltRes,
@@ -1026,6 +1027,7 @@ export function createDocsCheckHandler({
       probeUrl(probed, 'llms.txt', `${origin}/llms.txt`, {accept: 'text/plain,text/markdown,*/*;q=0.5', maxBytes: 512 * 1024}),
       subpathRoot ? probeUrl(probed, `${pathSegments[0]}/llms.txt`, `${subpathRoot}/llms.txt`, {accept: 'text/plain,text/markdown,*/*;q=0.5', maxBytes: 512 * 1024}) : Promise.resolve(null),
       probeUrl(probed, 'llms-full.txt', `${origin}/llms-full.txt`, {accept: 'text/plain,text/markdown,*/*;q=0.5', maxBytes: 512 * 1024}),
+      subpathRoot ? probeUrl(probed, `${pathSegments[0]}/llms-full.txt`, `${subpathRoot}/llms-full.txt`, {accept: 'text/plain,text/markdown,*/*;q=0.5', maxBytes: 512 * 1024}) : Promise.resolve(null),
       probeUrl(probed, 'robots.txt', `${origin}/robots.txt`, {accept: 'text/plain,*/*;q=0.5', maxBytes: 128 * 1024}),
       probeUrl(probed, 'sitemap.xml', `${origin}/sitemap.xml`, {accept: 'application/xml,text/xml,*/*;q=0.5', maxBytes: 256 * 1024}),
       mainIsMarkdown ? Promise.resolve(mainRes) : probeUrl(probed, 'Accept: text/markdown', finalUrl, {accept: 'text/markdown, text/plain;q=0.8', maxBytes: 512 * 1024}),
@@ -1063,11 +1065,17 @@ export function createDocsCheckHandler({
 
     const mdAnalysis = validMdResponse ? analyzeMarkdown(validMdResponse.res.text, validMdResponse.res.url) : mainMdInfo;
 
-    // Optional 1-hop Quickstart discovery if the entry page has no code blocks
+    // Optional 1-hop Quickstart discovery when entry page has no code blocks or lacks install/usage commands
     let pageCodeBlocks = mdAnalysis?.codeBlocks.length ? mdAnalysis.codeBlocks : (htmlInfo?.codeBlocks || []);
+    let commandCodeBlocks = pageCodeBlocks;
     let quickstartHop = null;
+    let quickstartCommandHop = null;
     const entryLinks = htmlInfo ? htmlInfo.links : (mainMdInfo?.links || []);
-    if (pageCodeBlocks.length === 0 && entryLinks.length > 0 && !blocked) {
+    const initialCmdStats = pageCodeBlocks.length > 0 ? classifyCodeCommands(pageCodeBlocks) : null;
+    const needsQuickstartForCommands = Boolean(
+      initialCmdStats && (initialCmdStats.installCount === 0 || initialCmdStats.usageCount === 0),
+    );
+    if ((pageCodeBlocks.length === 0 || needsQuickstartForCommands) && entryLinks.length > 0 && !blocked) {
       const candidate = pickQuickstartLink(entryLinks, finalUrl);
       if (candidate) {
         const qsRes = await probeUrl(probed, `Quickstart (${candidate.label.slice(0, 32)})`, candidate.url, {
@@ -1095,12 +1103,22 @@ export function createDocsCheckHandler({
             }
           }
           if (qsBlocks.length > 0) {
-            pageCodeBlocks = qsBlocks;
-            quickstartHop = {
-              url: qsFinalUrl,
-              label: candidate.label,
-              format: qsIsHtml ? 'HTML' : 'Markdown',
-            };
+            if (pageCodeBlocks.length === 0) {
+              pageCodeBlocks = qsBlocks;
+              commandCodeBlocks = qsBlocks;
+              quickstartHop = {
+                url: qsFinalUrl,
+                label: candidate.label,
+                format: qsIsHtml ? 'HTML' : 'Markdown',
+              };
+            } else {
+              commandCodeBlocks = [...pageCodeBlocks, ...qsBlocks];
+              quickstartCommandHop = {
+                url: qsFinalUrl,
+                label: candidate.label,
+                format: qsIsHtml ? 'HTML' : 'Markdown',
+              };
+            }
           }
         }
       }
@@ -1192,7 +1210,10 @@ export function createDocsCheckHandler({
       };
     }
 
-    const llmsFullValid = Boolean(llmsFullRes && llmsFullRes.ok && !isHtmlDocument(llmsFullRes.text, llmsFullRes.contentType) && llmsFullRes.text.trim().length > 500);
+    const isValidLlmsFull = res => Boolean(res && res.ok && !isHtmlDocument(res.text, res.contentType) && res.text.trim().length > 500);
+    const llmsFullRes = [llmsFullRootRes, llmsFullSubRes].find(isValidLlmsFull) || llmsFullRootRes;
+    const llmsFullValid = isValidLlmsFull(llmsFullRes);
+    const llmsFullPath = llmsFullValid ? new URL(llmsFullRes.url).pathname : '/llms-full.txt';
     const llmsFullCheck = llmsFullValid
       ? {
           id: 'llms-full',
@@ -1200,7 +1221,7 @@ export function createDocsCheckHandler({
           status: 'pass',
           points: 5,
           maxPoints: 5,
-          evidence: `Found /llms-full.txt (${formatBytes(llmsFullRes.bytes)}, ~${estimateTokens(llmsFullRes.bytes).toLocaleString()} tokens).`,
+          evidence: `Found ${llmsFullPath} (${formatBytes(llmsFullRes.bytes)}, ~${estimateTokens(llmsFullRes.bytes).toLocaleString()} tokens).`,
           why: 'Lets agents load the entire docs corpus in one fetch when context allows.',
         }
       : {
@@ -1372,6 +1393,16 @@ export function createDocsCheckHandler({
           evidence: `${pct}% readable text (${formatBytes(textBytes)} text vs ${formatBytes(rawBytes)} raw HTML; ~${cleanTokens.toLocaleString()} vs ~${rawTokens.toLocaleString()} tokens).`,
           why: 'Clean HTML keeps token consumption predictable even when Markdown is not fetched.',
         };
+      } else if (validMdResponse && mdTokens > 0 && tokenSavingsPct >= 75) {
+        noiseCheck = {
+          id: 'signal-noise',
+          title: 'Low-noise markup & token efficiency',
+          status: 'pass',
+          points: 6,
+          maxPoints: 6,
+          evidence: `Clean Markdown cuts agent context by ${tokenSavingsPct}% (~${mdTokens.toLocaleString()} vs ~${rawTokens.toLocaleString()} raw HTML tokens).`,
+          why: 'Agents requesting Markdown get a compact payload without HTML or hydration overhead.',
+        };
       } else if (validMdResponse && mdTokens > 0 && tokenSavingsPct > 0) {
         noiseCheck = {
           id: 'signal-noise',
@@ -1407,6 +1438,7 @@ export function createDocsCheckHandler({
 
     // --- Category 3: Copy-Paste Quickstart & Code Clarity (20 pts) ---
     const codeStats = classifyCodeCommands(pageCodeBlocks);
+    const commandStats = commandCodeBlocks === pageCodeBlocks ? codeStats : classifyCodeCommands(commandCodeBlocks);
     let codeExamplesCheck;
     if (codeStats.total >= 2 && !quickstartHop) {
       codeExamplesCheck = {
@@ -1451,24 +1483,26 @@ export function createDocsCheckHandler({
     }
 
     let commandsCheck;
-    if (codeStats.installCount > 0 && codeStats.usageCount > 0) {
+    if (commandStats.installCount > 0 && commandStats.usageCount > 0) {
       commandsCheck = {
         id: 'copy-paste-commands',
         title: 'Install & runnable call path',
         status: 'pass',
         points: 7,
         maxPoints: 7,
-        evidence: `Detected both setup/install commands (${codeStats.installCount}) and usage/API calls (${codeStats.usageCount}).`,
+        evidence: quickstartCommandHop
+          ? `Detected both setup/install commands (${commandStats.installCount}) and usage/API calls (${commandStats.usageCount}), including linked quickstart ${new URL(quickstartCommandHop.url).pathname}.`
+          : `Detected both setup/install commands (${commandStats.installCount}) and usage/API calls (${commandStats.usageCount}).`,
         why: 'An end-to-end install + first call lets agents bootstrap a working integration on the first try.',
       };
-    } else if (codeStats.installCount > 0 || codeStats.usageCount > 0) {
+    } else if (commandStats.installCount > 0 || commandStats.usageCount > 0) {
       commandsCheck = {
         id: 'copy-paste-commands',
         title: 'Install & runnable call path',
         status: 'warn',
         points: 4,
         maxPoints: 7,
-        evidence: codeStats.installCount > 0
+        evidence: commandStats.installCount > 0
           ? 'Found install commands, but no runnable API/SDK usage snippet.'
           : 'Found usage snippets, but no install or setup command.',
         why: 'Missing either install or auth/usage causes agents to guess package names or env vars.',
@@ -1575,6 +1609,7 @@ export function createDocsCheckHandler({
 
     const anchoredSubHeadings = mainIsMarkdown ? subHeadings.length : subHeadings.filter(h => h.hasAnchor).length;
     const anchorRatio = subHeadings.length > 0 ? anchoredSubHeadings / subHeadings.length : 0;
+    const mdSubHeadings = (mdAnalysis?.headings || []).filter(h => h.level === 2 || h.level === 3);
     let anchorsCheck;
     if (subHeadings.length >= 2 && anchorRatio >= 0.6) {
       anchorsCheck = {
@@ -1585,6 +1620,16 @@ export function createDocsCheckHandler({
         maxPoints: 5,
         evidence: `${anchoredSubHeadings} of ${subHeadings.length} H2/H3 headings have stable #id anchors.`,
         why: 'Stable heading IDs let agents cite and return to exact sections.',
+      };
+    } else if (validMdResponse && mdSubHeadings.length >= 2) {
+      anchorsCheck = {
+        id: 'section-anchors',
+        title: 'Deep-linkable section anchors',
+        status: 'pass',
+        points: 5,
+        maxPoints: 5,
+        evidence: `Clean Markdown exposes ${mdSubHeadings.length} structured H2/H3 section headings (HTML has ${anchoredSubHeadings} of ${subHeadings.length} #id anchors).`,
+        why: 'Structured Markdown headings let agents navigate and cite exact sections without relying on HTML IDs.',
       };
     } else if (anchoredSubHeadings > 0) {
       anchorsCheck = {
@@ -1610,8 +1655,28 @@ export function createDocsCheckHandler({
       };
     }
 
+    const isValidSitemap = res => Boolean(res && res.ok && /<urlset|<sitemapindex/i.test(res.text));
+    let sitemapRes = sitemapRootRes;
+    if (!isValidSitemap(sitemapRes) && robotsParsed?.sitemaps.length) {
+      const altSitemapUrl = robotsParsed.sitemaps.find(raw => {
+        try {
+          const parsed = new URL(raw);
+          return parsed.origin === origin && parsed.href !== `${origin}/sitemap.xml`;
+        } catch {
+          return false;
+        }
+      });
+      if (altSitemapUrl) {
+        const robotsSitemapRes = await probeUrl(probed, 'Sitemap (robots.txt)', altSitemapUrl, {
+          accept: 'application/xml,text/xml,*/*;q=0.5',
+          maxBytes: 256 * 1024,
+        });
+        if (isValidSitemap(robotsSitemapRes)) sitemapRes = robotsSitemapRes;
+      }
+    }
     const hasHashRoute = /^#\//.test(finalParsed.hash);
-    const hasSitemap = Boolean(sitemapRes && sitemapRes.ok && /<urlset|<sitemapindex/i.test(sitemapRes.text));
+    const hasSitemap = isValidSitemap(sitemapRes);
+    const sitemapPath = hasSitemap ? new URL(sitemapRes.url).pathname : '/sitemap.xml';
     const hasCanonical = Boolean(htmlInfo?.canonical);
     const hasTitleAndDesc = Boolean(htmlInfo?.title && htmlInfo?.description);
     let urlsCheck;
@@ -1622,7 +1687,7 @@ export function createDocsCheckHandler({
         status: 'pass',
         points: 5,
         maxPoints: 5,
-        evidence: 'Clean path URL, canonical tag, page metadata, and valid /sitemap.xml.',
+        evidence: `Clean path URL, canonical tag, page metadata, and valid ${sitemapPath}.`,
         why: 'Stable URLs and sitemaps prevent broken citations and duplicate-page confusion.',
       };
     } else if (!hasHashRoute && (hasSitemap || hasCanonical || hasTitleAndDesc)) {
@@ -1795,7 +1860,7 @@ export function createDocsCheckHandler({
     ];
 
     llmsFullCheck.intel = [
-      {label: 'Checked path', value: `${origin}/llms-full.txt`},
+      {label: 'Checked path', value: llmsFullValid ? llmsFullRes.url : `${origin}/llms-full.txt`},
       ...(llmsFullValid ? [
         {label: 'Payload size', value: `${formatBytes(llmsFullRes.bytes)}${llmsFullRes.truncated ? '+ (capped at 512 KB probe limit)' : ''}`},
         {label: 'Est. context window', value: `~${estimateTokens(llmsFullRes.bytes).toLocaleString()}${llmsFullRes.truncated ? '+' : ''} tokens (~${Math.min(100, Math.round((estimateTokens(llmsFullRes.bytes) / 200000) * 100))}% of 200K window)`},
@@ -1844,10 +1909,11 @@ export function createDocsCheckHandler({
     ];
 
     commandsCheck.intel = [
-      {label: 'Install commands', value: codeStats.installCount ? `${codeStats.installCount} found` : 'None detected'},
-      ...(codeStats.installSamples.length ? [{label: 'Install sample', value: codeStats.installSamples[0], kind: 'code'}] : []),
-      {label: 'Usage / API calls', value: codeStats.usageCount ? `${codeStats.usageCount} found` : 'None detected'},
-      ...(codeStats.usageSamples.length ? [{label: 'Usage sample', value: codeStats.usageSamples[0], kind: 'code'}] : []),
+      {label: 'Install commands', value: commandStats.installCount ? `${commandStats.installCount} found` : 'None detected'},
+      ...(commandStats.installSamples.length ? [{label: 'Install sample', value: commandStats.installSamples[0], kind: 'code'}] : []),
+      {label: 'Usage / API calls', value: commandStats.usageCount ? `${commandStats.usageCount} found` : 'None detected'},
+      ...(commandStats.usageSamples.length ? [{label: 'Usage sample', value: commandStats.usageSamples[0], kind: 'code'}] : []),
+      ...(quickstartCommandHop ? [{label: 'Quickstart checked', value: new URL(quickstartCommandHop.url).pathname}] : []),
     ];
 
     langCheck.intel = [
@@ -1870,7 +1936,7 @@ export function createDocsCheckHandler({
     urlsCheck.intel = [
       {label: 'Canonical URL', value: htmlInfo?.canonical || (mainIsMarkdown ? finalUrl : 'Missing')},
       {label: 'Meta description', value: htmlInfo?.description ? htmlInfo.description.slice(0, 120) : 'Missing'},
-      {label: 'sitemap.xml', value: hasSitemap ? `Valid (${sitemapUrlCount} <loc> URLs)` : 'Missing or invalid'},
+      {label: 'Sitemap', value: hasSitemap ? `${sitemapPath} (${sitemapUrlCount} <loc> URLs)` : 'Missing or invalid'},
     ];
 
     openApiCheck.intel = [
