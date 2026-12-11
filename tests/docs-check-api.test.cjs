@@ -691,3 +691,79 @@ test('recovery awards 0 for generic "check your configuration" advice and caps u
   assert.equal(data.fixes[0].capped, true);
   assert.equal(data.fixes[0].capLimit, 79);
 });
+
+test('handles multiline curl, chained SDK calls, error-only JSON, axios.create, and backticked error codes accurately', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const edgeHtml = `<!doctype html><html><head>
+    <title>Edge Guide</title>
+    <meta name="description" content="Edge cases">
+    <link rel="canonical" href="https://docs.edge.example/guide">
+  </head><body><main>
+    <h1>Edge Guide</h1>
+    <p>Obtain an API key before continuing. ${'Additional setup notes for testing edge cases. '.repeat(15)}</p>
+    <h2 id="setup">Setup</h2>
+    <pre><code class="language-ts">import axios from 'axios';\nconst api = axios.create({ baseURL: 'https://api.edge.example' });</code></pre>
+    <h2 id="errors">Errors</h2>
+    <p>If you get a \`403\` error, check your configuration.</p>
+    <pre><code class="language-json">{"error": "forbidden", "status": 403, "message": "Access denied"}</code></pre>
+  </main></body></html>`;
+
+  const multilineHtml = `<!doctype html><html><head>
+    <title>Multiline Curl</title>
+    <meta name="description" content="Multiline curl">
+    <link rel="canonical" href="https://docs.edge.example/curl">
+  </head><body><main>
+    <h1>Multiline Curl</h1>
+    <p>Prerequisites: curl and an API key from the Edge dashboard under Settings -> API Keys. ${'Complete walkthrough with multiline curl command. '.repeat(12)}</p>
+    <h2 id="call">Call</h2>
+    <pre><code class="language-bash">curl \\\n  -H "Authorization: Bearer $EDGE_API_KEY" \\\n  https://api.edge.example/v1/projects</code></pre>
+    <h2 id="out">Output</h2>
+    <pre><code class="language-json">{"ok": true, "projects": [{"id": "p1"}]}</code></pre>
+  </main></body></html>`;
+
+  const chainedHtml = `<!doctype html><html><head>
+    <title>Chained SDK</title>
+    <meta name="description" content="Chained SDK">
+    <link rel="canonical" href="https://docs.edge.example/chained">
+  </head><body><main>
+    <h1>Chained SDK</h1>
+    <p>Prerequisites: Node.js 18+. ${'Complete walkthrough with chained SDK call. '.repeat(12)}</p>
+    <h2 id="call">Call</h2>
+    <pre><code class="language-ts">const list = await Client().projects.list();</code></pre>
+    <h2 id="out">Output</h2>
+    <pre><code class="language-json">{"ok": true, "projects": []}</code></pre>
+  </main></body></html>`;
+
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      if (url === 'https://docs.edge.example/guide') return fakeResponse(edgeHtml);
+      if (url === 'https://docs.edge.example/curl') return fakeResponse(multilineHtml);
+      if (url === 'https://docs.edge.example/chained') return fakeResponse(chainedHtml);
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+
+  // axios.create + error-only JSON + backticked 403 vague recovery => 0 action, 0 result, 0 recovery, capped <= 49
+  const r1 = mockRes();
+  await handler(mockReq({url: 'https://docs.edge.example/guide'}), r1);
+  const d1 = r1.json();
+  const ft1 = d1.categories.find(c => c.id === 'first-task');
+  assert.equal(ft1.checks.find(c => c.id === 'task-action').points, 0);
+  assert.equal(ft1.checks.find(c => c.id === 'task-result').points, 0);
+  assert.equal(ft1.checks.find(c => c.id === 'task-recovery').points, 0);
+  assert.ok(d1.score <= 49);
+
+  // Multiline curl + success JSON => 14 action, 10 result
+  const r2 = mockRes();
+  await handler(mockReq({url: 'https://docs.edge.example/curl'}), r2);
+  const ft2 = r2.json().categories.find(c => c.id === 'first-task');
+  assert.equal(ft2.checks.find(c => c.id === 'task-action').points, 14);
+  assert.equal(ft2.checks.find(c => c.id === 'task-result').points, 10);
+
+  // Chained Client().projects.list() => 14 action
+  const r3 = mockRes();
+  await handler(mockReq({url: 'https://docs.edge.example/chained'}), r3);
+  const ft3 = r3.json().categories.find(c => c.id === 'first-task');
+  assert.equal(ft3.checks.find(c => c.id === 'task-action').points, 14);
+});

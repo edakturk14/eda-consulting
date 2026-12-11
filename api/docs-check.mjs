@@ -736,12 +736,15 @@ function analyzeFirstTask(sources) {
   const prereqProseRe = /\b(?:prerequisites?|requirements?|before\s+you\s+(?:begin|start)|node(?:\.js)?\s+\d+|python\s+3\.\d+|go\s+1\.\d+|rust\s+1\.\d+|install\s+the\s+(?:sdk|cli|package|library))\b/i;
   const credentialNeedRe = /(?:\b(?:export|set)\s+[A-Z0-9_]*(?:API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SECRET_KEY|CLIENT_SECRET|BEARER_TOKEN|TOKEN|KEY)=|\bAuthorization:\s*Bearer\b|\bx-api-key\b|\bapi[_-]?key\s*[:=]|\b(?:YOUR_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|[A-Z][A-Z0-9_]+_(?:API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SECRET_KEY|CLIENT_SECRET))\b|\bsk-[a-zA-Z0-9*._-]{4,})/;
   const credNounRe = /\b(?:api[\s_-]?key|access[\s_-]?token|auth[\s_-]?token|bearer\s+token|secret[\s_-]?key|credentials?|tokens?|keys?)\b/i;
-  const credSourceRe = /\b(?:dashboard|console|settings|portal|account|developer\s+portal|api\s+keys?\s+(?:page|tab|section)|sign\s+up|billing|generate|create\s+(?:a|an|your|one)\b|obtain|get\s+(?:a|an|your)\b|copy\s+(?:a|an|your)\b|issue\s+(?:a|an|your)\b|mint\b|https?:\/\/[^\s)]*(?:keys?|tokens?|settings|console|dashboard|portal|account))\b/i;
+  const credSourceRe = /\b(?:dashboard|console|settings|portal|account|developer\s+portal|api\s+keys?\s+(?:page|tab|section)|sign\s+up|billing|https?:\/\/[^\s)]*(?:keys?|tokens?|settings|console|dashboard|portal|account)|(?:from|in|on|at|under)\s+(?:your\s+|the\s+)?[\w-]+\s+(?:dashboard|console|settings|portal|account|page|tab|panel|cli))\b/i;
 
   const nonActionBlockLangRe = /^(?:json|jsonc|yaml|yml|xml|toml|ini|env|dotenv|text|txt|plaintext|plain|output|log)$/;
   const setupOnlyLineRe = /^(?:(?:\$\s*)?(?:npm\s+(?:install|i|add|init|ci)|pnpm\s+(?:add|install|init)|yarn\s+(?:add|install|init)|bun\s+(?:add|install|init)|pip3?\s+install|uv\s+(?:add|pip\s+install|venv)|brew\s+install|cargo\s+add|go\s+(?:get|install|mod\s+init)|gem\s+install|composer\s+require|docker\s+pull|git\s+clone|export\s+[A-Z0-9_]+=|set\s+[A-Z0-9_]+=|\$env:[A-Z0-9_]+=|[A-Z][A-Z0-9_]{2,}=\S*|cd\b|mkdir\b|ls\b|pwd\b|cat\b|echo\b|source\b|touch\b|cp\b|mv\b|rm\b|chmod\b|which\b|node\s+-v\b|python3?\s+--version\b)|import\s+|from\s+[a-zA-Z0-9_.]+\s+import\s+|(?:const|let|var)\s+[^=]+=\s*require\s*\(|using\s+[A-Za-z0-9_.]+;|use\s+[A-Za-z0-9_:]+;|#include\b)/i;
-  const bareClientInitRe = /^(?:(?:const|let|var|final)\s+)?[a-zA-Z_$][\w$]*\s*=\s*(?:new\s+[A-Z][\w$.]*\s*\(|(?:createClient|init|configure)\s*\(|[A-Z][\w$]*\s*\()[^;]*;?\s*$/;
-  const httpActionRe = /(?:\bcurl\s+(?![^\n]*\|\s*(?:ba)?sh\b)[^\n]*(?:https?:\/\/|-X\s*(?:GET|POST|PUT|PATCH|DELETE)|--request\b|--url\b)|\b(?:fetch|axios\.(?:get|post|put|patch|delete)|requests\.(?:get|post|put|patch|delete)|httpx\.(?:get|post|put|patch|delete)|http\.(?:Get|Post))\s*\(|^(?:GET|POST|PUT|PATCH|DELETE)\s+\/\S+)/i;
+  const bareClientInitRe = /^(?:(?:const|let|var|final)\s+)?[a-zA-Z_$][\w$]*\s*=\s*(?:new\s+[A-Z][\w$.]*|(?:createClient|init|configure)|[A-Z][\w$]*)\s*\([^()]*\)\s*;?\s*$/;
+  const curlPipeShellRe = /\|\s*(?:ba)?sh\b/i;
+  const httpActionRe = /(?:\b(?:fetch|axios\.(?:get|post|put|patch|delete)|requests\.(?:get|post|put|patch|delete)|httpx\.(?:get|post|put|patch|delete)|http\.(?:Get|Post))\s*\(|^(?:GET|POST|PUT|PATCH|DELETE)\s+\/\S+)/i;
+  const curlCommandRe = /(?:^|[;&|]\s*)(?:\$\s*)?curl\s+/i;
+  const curlTargetRe = /(?:https?:\/\/|(?:^|\s)-X\s*(?:GET|POST|PUT|PATCH|DELETE)\b|(?:^|\s)--(?:request|url)\b)/i;
   const sdkCallRe = /\b([a-zA-Z_$][\w$]*(?:\(\))?(?:\.[a-zA-Z_$][\w$]*){1,4})\s*\(/g;
   const nonActionMethods = new Set([
     'log', 'warn', 'error', 'info', 'debug', 'dir', 'table', 'stringify', 'parse',
@@ -763,6 +766,7 @@ function analyzeFirstTask(sources) {
   ]);
 
   const configJsonRe = /"(?:dependencies|devDependencies|peerDependencies|compilerOptions|scripts|eslintConfig)"\s*:/;
+  const errorPayloadRe = /(?:"(?:error|errors)"\s*:\s*(?:\{|\[|"(?!null|none|false)[^"]+")|"(?:ok|success)"\s*:\s*false\b|"status"\s*:\s*(?:4\d\d|5\d\d|"(?:error|failed|failure)")|HTTP\/[12](?:\.\d)?\s+[45]\d\d\b)/i;
   const responseJsonFieldRe = /"(?:id|status|ok|data|result|results|content|choices|message|messages|output|object|url|created|created_at|items|projects|deployments|usage|model|text|name|answer|response)"\s*:/i;
   const httpSuccessRe = /HTTP\/[12](?:\.\d)?\s+2\d\d\b|\b20[014]\s+(?:OK|Created|No Content)\b/i;
   const terminalSuccessRe = /(?:^|\n)\s*(?:[✓✔✅]|Deployed\s+to\s+https?:\/\/|Listening\s+on\s+https?:\/\/|Server\s+running\s+(?:at|on)\s+https?:\/\/|Created\s+(?:file\s+|project\s+|deployment\s+|`?\.?\/)?\S+|Saved\s+(?:to\s+)?\S+|Output:|Response:|Result:|Done\s+in\s+\d)/im;
@@ -770,7 +774,7 @@ function analyzeFirstTask(sources) {
 
   const concreteErrorRe = /(?:\b(?:400|401|403|404|409|422|429|500|502|503|504)\b|\b(?:ECONNREFUSED|ENOENT|EACCES|ETIMEDOUT|EADDRINUSE|MODULE_NOT_FOUND|ERR_[A-Z0-9_]+|RateLimitError|AuthenticationError|PermissionDenied|InvalidAPIKey|NotFoundError|BadRequestError|Unauthorized|Forbidden|invalid_api_key|insufficient_quota|rate_limit_exceeded|command\s+not\s+found|CORS\s+error)\b)/;
   const errorContextRe = /\b(?:error|status|http|returns?|get|receive|response|fail|unauthorized|forbidden|denied|rate\s*limit|not\s+found|timeout|exception|troubleshoot|fix|if\s+you\s+(?:get|see|hit|encounter))\b/i;
-  const specificFixRe = /(?:\b(?:grant|give|add|assign|enable|attach)\b[^.\n]{0,80}\b(?:permission|scope|role|header|key|token|access|flag|policy)\b|`[a-zA-Z0-9_.:/-]{3,}`|\b(?:regenerate|rotate|revoke|recreate)\b[^.\n]{0,40}\b(?:key|token|secret)\b|\b(?:set|export|pass|include|send)\b[^.\n]{0,60}\b(?:[A-Z][A-Z0-9_]{2,}|Authorization|Bearer|x-api-key|header|--[a-z0-9-]+)\b|\b(?:run|execute)\s+[`"']?[a-z][a-z0-9_-]+\s+[a-z0-9_.-]+|\b(?:exponential\s+backoff|retry[- ]after|wait\s+\d+\s*(?:s|sec|seconds|ms|min|minutes))\b|\b(?:switch|change|update)\b[^.\n]{0,50}\b(?:endpoint|base\s*url|region|port|version|model)\b)/i;
+  const specificFixRe = /(?:\b(?:grant|give|add|assign|enable|attach)\b[^.\n]{0,80}\b(?:permission|scope|role|header|key|token|access|flag|policy)\b|\b(?:regenerate|rotate|revoke|recreate)\b[^.\n]{0,40}\b(?:key|token|secret)\b|\b(?:set|export|pass|include|send)\b[^.\n]{0,60}\b(?:[A-Z][A-Z0-9_]{2,}|Authorization|Bearer|x-api-key|header|--[a-z0-9-]+)\b|\b(?:run|execute)\s+[`"']?[a-z][a-z0-9_-]+\s+[a-z0-9_.-]+|\b(?:exponential\s+backoff|retry[- ]after|wait\s+\d+\s*(?:s|sec|seconds|ms|min|minutes))\b|\b(?:switch|change|update)\b[^.\n]{0,50}\b(?:endpoint|base\s*url|region|port|version|model)\b)/i;
   const vagueOnlyRe = /\b(?:check\s+your\s+(?:configuration|config|settings|setup)|verify\s+your\s+(?:configuration|config|settings|setup)|contact\s+support|try\s+again\s+later|see\s+(?:the\s+)?documentation)\b/i;
 
   let installMatch = null;
@@ -819,12 +823,15 @@ function analyzeFirstTask(sources) {
         if (nonActionBlockLangRe.test(lang)) continue;
         if (/^[\[{]/.test(trimmed) || /^HTTP\/[12]/i.test(trimmed)) continue;
 
-        const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const normalizedBlock = shellLangRe.test(lang)
+          ? trimmed.replace(/\\\r?\n\s*/g, ' ')
+          : trimmed;
+        const lines = normalizedBlock.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         for (const line of lines) {
           if (/^(?:\/\/|#|\/\*|\*|--|<!--)/.test(line)) continue;
           if (setupOnlyLineRe.test(line) || bareClientInitRe.test(line)) continue;
 
-          if (httpActionRe.test(line)) {
+          if (httpActionRe.test(line) || (curlCommandRe.test(line) && curlTargetRe.test(line) && !curlPipeShellRe.test(line))) {
             actionMatch = {kind: 'API request', page: src.url, path: pagePath, snippet: line.slice(0, 120)};
             break;
           }
@@ -834,10 +841,11 @@ function analyzeFirstTask(sources) {
           while ((m = sdkCallRe.exec(line)) !== null) {
             const chain = m[1];
             const parts = chain.split('.');
-            const root = parts[0];
+            const root = parts[0].replace(/\(\)$/, '');
             const method = parts[parts.length - 1];
             if (/^(?:console|process|os|sys|json|JSON|Math|Object|Array|Promise|String|Number|Date|Buffer|fs|path|dotenv|env)$/i.test(root)) continue;
             if (nonActionMethods.has(method)) continue;
+            if (parts.length === 2 && /^(?:axios|ky|got|ofetch|superagent|http|https)$/i.test(root) && /^(?:create|extend|defaults)$/i.test(method)) continue;
             if (method === 'get' && parts.length < 3 && !/^(?:axios|requests|httpx|http)$/i.test(root)) continue;
             actionMatch = {kind: 'SDK call', page: src.url, path: pagePath, snippet: line.slice(0, 120)};
             break;
@@ -860,19 +868,19 @@ function analyzeFirstTask(sources) {
       }
     }
 
-    // 3. Observable success result (response body, terminal output, or created file)
-    if (!resultMatch) {
+    // 3. Observable success result (must be on the same page as the matched product action)
+    if (!resultMatch && actionMatch && actionMatch.page === src.url) {
       const pageMentionsOutput = proseOutputRe.test(text);
       for (const block of blocks) {
         const lang = (block.language || block.rawLanguage || '').toLowerCase();
         const trimmed = block.text.trim();
         const firstLine = trimmed.split(/\r?\n/).map(l => l.trim()).find(Boolean) || '';
         const isJsonOrHttp = /^[\[{]/.test(trimmed) || /^HTTP\/[12]/i.test(trimmed) || /^(?:json|jsonc|http)$/.test(lang);
-        if (isJsonOrHttp && !configJsonRe.test(trimmed) && (responseJsonFieldRe.test(trimmed) || httpSuccessRe.test(trimmed))) {
+        if (isJsonOrHttp && !configJsonRe.test(trimmed) && !errorPayloadRe.test(trimmed) && (responseJsonFieldRe.test(trimmed) || httpSuccessRe.test(trimmed))) {
           resultMatch = {kind: 'response body', page: src.url, path: pagePath, snippet: trimmed.replace(/\s+/g, ' ').slice(0, 120)};
           break;
         }
-        if (terminalSuccessRe.test(trimmed) && !installLineRe.test(firstLine) && !httpActionRe.test(firstLine)) {
+        if (terminalSuccessRe.test(trimmed) && !installLineRe.test(firstLine) && !httpActionRe.test(firstLine) && !curlCommandRe.test(firstLine)) {
           const hit = trimmed.split(/\r?\n/).map(l => l.trim()).find(l => terminalSuccessRe.test(l)) || firstLine;
           resultMatch = {kind: 'terminal output', page: src.url, path: pagePath, snippet: hit.slice(0, 120)};
           break;
@@ -882,6 +890,8 @@ function analyzeFirstTask(sources) {
           /^(?:text|txt|plaintext|plain|output|console|log|)$/.test(lang) &&
           !installLineRe.test(trimmed) &&
           !httpActionRe.test(trimmed) &&
+          !curlCommandRe.test(trimmed) &&
+          !errorPayloadRe.test(trimmed) &&
           !/^import\s+|^from\s+\S+\s+import\s+|^export\s+[A-Z0-9_]+=/m.test(trimmed) &&
           trimmed.length >= 12
         ) {
@@ -2229,7 +2239,7 @@ export function createDocsCheckHandler({
     // - Unreadable docs cap at 20
     // - Setup without a real product action caps at 49
     // - Action with no expected result OR an unexplained required credential caps at 79
-    const unreadable = blocked || ssrCheck.points === 0;
+    const unreadable = blocked || (ssrCheck.points === 0 && !validMdResponse);
     let scoreCap = null;
     if (unreadable) {
       scoreCap = {
