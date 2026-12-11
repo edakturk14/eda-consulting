@@ -25,6 +25,15 @@ test('About preserves the four-paragraph founder bio', () => {
   ]);
 });
 
+test('the work history logos appear once, directly after About and before the contact prompt', () => {
+  const html = readFileSync('index.html','utf8');
+  assert.equal((html.match(/<section class="home-history"/g) || []).length, 1);
+  const [, history] = html.match(/<section class="home-background"[^>]*>[^]*?<\/section>\s*<section class="home-history"[^>]*>([^]*?)<\/section>\s*<section class="home-contact"/);
+  assert.match(history, /<h2 class="eyebrow" id="history-title">I’ve worked with\.<\/h2>/);
+  assert.deepEqual([...history.matchAll(/<img [^>]+alt="([^"]+)"/g)].map(([, alt]) => alt),
+    ['Hyperlane', 'BuidlGuidl', 'Ethereum Foundation', 'World Bank Group', 'Cisco']);
+});
+
 test('Home has the three requested static projects with their exact published content and destinations', async () => {
   const {items} = await import('../content/gallery.mjs');
   const html = readFileSync('index.html','utf8');
