@@ -48,6 +48,7 @@ export function structuredData(page) {
       url:`${origin}/#about`, image:`${origin}${identity.image}`,
       description:identity.description,
       sameAs:identity.profiles,
+      affiliation:{'@id':studioID},
     }];
   if (page.id === 'home') webpage.mainEntity = {'@id':studioID};
   if (page.id === 'work-with-me') {

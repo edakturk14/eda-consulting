@@ -50,6 +50,8 @@ test('each route has aligned search, sharing, canonical and linked page metadata
     const studio = graph(html).find(node => node['@type'] === 'Organization');
     assert.equal(studio.name, 'Push to Prod Studio');
     assert.equal(studio.founder['@id'], person['@id']);
+    assert.equal(person.affiliation['@id'], studio['@id']);
+    assert.notEqual(studio['@id'], person['@id']);
     assert.equal(website.publisher['@id'], studio['@id']);
     assert.equal(webpage.about['@id'], ['home','work-with-me'].includes(page.id) ? studio['@id'] : person['@id']);
     assert.equal(person.url, `${origin}/#about`);
@@ -74,6 +76,8 @@ test('identity and service data describe the visible person and existing service
   assert.ok(!('aggregateRating' in business));
   assert.ok(!('address' in business));
   assert.equal(business.provider['@id'], studio['@id']);
+  assert.equal(business.name, studio.name);
+  assert.ok(!('address' in studio));
   assert.deepEqual(business.serviceType, services.map(service => service.name));
   assert.ok(!graph(html).some(node => node['@type'] === 'ProfessionalService'), 'No physical business is implied');
   const offers = business.hasOfferCatalog.itemListElement;
