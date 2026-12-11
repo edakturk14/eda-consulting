@@ -4,7 +4,7 @@ const {readFileSync} = require('node:fs');
 const {runInNewContext} = require('node:vm');
 const source = readFileSync(require.resolve('../navigation.js'), 'utf8');
 const origin = 'https://preview.example';
-const routes = ['/', '/experience/', '/work/', '/writing/', '/work-with-me/'];
+const routes = ['/', '/experience/', '/work/', '/writing/', '/work-with-us/'];
 
 function setup({automatic = true, onPageReady, mobile = false, reduced = false, siteOrigin = origin} = {}) {
   const origin = siteOrigin;

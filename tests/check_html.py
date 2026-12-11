@@ -5,8 +5,8 @@ from urllib.parse import urlsplit, unquote
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTES = ['/', '/experience/', '/work/', '/writing/', '/work-with-me/']
-NAV_ROUTES = ['/work/', '/writing/', '/work-with-me/', '/#about']
+ROUTES = ['/', '/experience/', '/work/', '/writing/', '/work-with-us/']
+NAV_ROUTES = ['/work/', '/writing/', '/work-with-us/', '/#about']
 
 
 class Page(HTMLParser):

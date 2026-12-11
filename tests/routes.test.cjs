@@ -6,7 +6,7 @@ test('existing section bookmarks move to real pages', () => {
   const routes = {
     '#home':'/', '#writing':'/writing/', '#work':'/work/', '#events':'/work/#work-talks',
     '#talks':'/work/', '#other-work':'/work/', '#photos':'/work/#work-talks',
-    '#judging':'/work/#card-judging', '#experience':'/experience/', '#work-with-me':'/work-with-me/'
+    '#judging':'/work/#card-judging', '#experience':'/experience/', '#work-with-me':'/work-with-us/'
   };
   for (const [hash, path] of Object.entries(routes)) assert.equal(legacyDestination(hash), path);
 });
@@ -29,4 +29,17 @@ test('retired event bookmarks reach surviving work entries', () => {
   assert.equal(legacyDestination('#photos/fireside'), '/work/#card-fireside');
   assert.equal(legacyDestination('#events/brussels'), '/work/#work-talks');
   assert.equal(legacyDestination('#events/unknown'), '/work/#work-talks');
+});
+
+test('old consulting links redirect to Work with us and keep enquiry bookmarks', () => {
+  const fs = require('node:fs');
+  const redirects = require('../vercel.json').redirects;
+  for (const source of ['/work-with-me', '/work-with-me/']) {
+    assert.ok(redirects.some(rule => rule.source === source && rule.destination === '/work-with-us/' && rule.permanent));
+  }
+  const fallback = fs.readFileSync(require.resolve('../work-with-me/index.html'), 'utf8');
+  assert.ok(fallback.includes("location.replace('/work-with-us/' + location.search + location.hash)"));
+  const page = fs.readFileSync(require.resolve('../work-with-us/index.html'), 'utf8');
+  assert.match(page, /<h1[^>]*>Work with us<\/h1>/);
+  assert.ok(page.includes('id="project-enquiry"'));
 });

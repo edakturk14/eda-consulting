@@ -2,7 +2,7 @@
 
 // Old bookmarks still open the matching page and item. New links use real HTML routes.
 function legacyDestination(hash) {
-  if (hash === '#work-with-me') return '/work-with-me/';
+  if (hash === '#work-with-me') return '/work-with-us/';
   let [section, id] = hash.replace(/^#/, '').split('/');
   if (section === 'events' || section === 'photos') {
     const targets = {'ethgunu-stage':'card-ethgunu-stage', fireside:'card-fireside', volunteers:'card-ethgunu', cannes:'card-ethcc-intents'};
