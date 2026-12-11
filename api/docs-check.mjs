@@ -1023,8 +1023,9 @@ export function createDocsCheckHandler({
           why: 'Optional if per-page Markdown exists, but valuable for small-to-medium doc sets.',
         };
 
+    const robotsTarget = `${finalParsed.pathname}${finalParsed.search}`;
     const robotsValid = Boolean(robotsRes && robotsRes.ok && !isHtmlDocument(robotsRes.text, robotsRes.contentType));
-    const robotsParsed = robotsValid ? parseRobotsTxt(robotsRes.text, finalParsed.pathname) : null;
+    const robotsParsed = robotsValid ? parseRobotsTxt(robotsRes.text, robotsTarget) : null;
     let robotsCheck;
     if (robotsParsed?.blocksAll) {
       robotsCheck = {
@@ -1033,7 +1034,7 @@ export function createDocsCheckHandler({
         status: 'fail',
         points: 0,
         maxPoints: 6,
-        evidence: `robots.txt disallows ${finalParsed.pathname} for User-agent: *.`,
+        evidence: `robots.txt disallows ${robotsTarget} for User-agent: *.`,
         why: 'Blocking crawlers stops documentation indexers and agent retrieval pipelines.',
       };
     } else if (robotsParsed?.blockedAiAgents.length) {
