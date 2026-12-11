@@ -133,9 +133,14 @@ function pinnedHttpGet(url, records, {accept, timeoutMs, maxBytes}) {
     const transport = isHttps ? https : http;
     const pinned = records[0];
     let settled = false;
+    let timer = null;
     const finish = (err, value) => {
       if (settled) return;
       settled = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
       if (err) reject(err);
       else resolve(value);
     };
@@ -171,15 +176,61 @@ function pinnedHttpGet(url, records, {accept, timeoutMs, maxBytes}) {
           res.resume();
           return finish(null, {ok: false, status, url: url.href, contentType, location, text: '', bytes: 0, truncated: false});
         }
-        const encoding = String(res.headers['content-encoding'] || '').toLowerCase().trim();
+        const encodings = String(res.headers['content-encoding'] || '')
+          .split(',')
+          .map(e => e.trim().toLowerCase())
+          .filter(e => e && e !== 'identity');
+        const pipelineStreams = [res];
         let stream = res;
-        if (encoding === 'gzip') stream = res.pipe(zlib.createGunzip());
-        else if (encoding === 'deflate') stream = res.pipe(zlib.createInflate());
-        else if (encoding === 'br') stream = res.pipe(zlib.createBrotliDecompress());
+        for (let i = encodings.length - 1; i >= 0; i--) {
+          const enc = encodings[i];
+          let decoder = null;
+          if (enc === 'gzip' || enc === 'x-gzip') decoder = zlib.createGunzip();
+          else if (enc === 'deflate') decoder = zlib.createInflate();
+          else if (enc === 'br') decoder = zlib.createBrotliDecompress();
+          if (decoder) {
+            stream = stream.pipe(decoder);
+            pipelineStreams.push(decoder);
+          }
+        }
+
+        const destroyAll = () => {
+          for (const s of pipelineStreams) {
+            if (!s.destroyed) s.destroy();
+          }
+        };
 
         const chunks = [];
         let total = 0;
         let truncated = false;
+        const handleStreamError = (err) => {
+          destroyAll();
+          if (chunks.length) {
+            finish(null, {
+              ok: status >= 200 && status < 300,
+              status,
+              url: url.href,
+              contentType,
+              location: null,
+              text: Buffer.concat(chunks).toString('utf8'),
+              bytes: total,
+              truncated: true,
+            });
+          } else {
+            finish(err);
+          }
+        };
+
+        for (const s of pipelineStreams) {
+          s.on('error', handleStreamError);
+        }
+        res.on('aborted', () => handleStreamError(new Error('Response aborted')));
+        res.on('close', () => {
+          if (!res.complete && !settled) {
+            handleStreamError(new Error('Response closed prematurely'));
+          }
+        });
+
         stream.on('data', (chunk) => {
           const buf = Buffer.from(chunk);
           if (total + buf.length > maxBytes) {
@@ -187,7 +238,7 @@ function pinnedHttpGet(url, records, {accept, timeoutMs, maxBytes}) {
             if (remaining > 0) chunks.push(buf.subarray(0, remaining));
             total = maxBytes;
             truncated = true;
-            res.destroy();
+            destroyAll();
             finish(null, {
               ok: status >= 200 && status < 300,
               status,
@@ -215,33 +266,16 @@ function pinnedHttpGet(url, records, {accept, timeoutMs, maxBytes}) {
             truncated,
           });
         });
-        stream.on('error', (err) => {
-          if (chunks.length) {
-            finish(null, {
-              ok: status >= 200 && status < 300,
-              status,
-              url: url.href,
-              contentType,
-              location: null,
-              text: Buffer.concat(chunks).toString('utf8'),
-              bytes: total,
-              truncated: true,
-            });
-          } else {
-            finish(err);
-          }
-        });
       },
     );
 
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       const err = new Error('Request timed out');
       err.name = 'TimeoutError';
       req.destroy(err);
       finish(err);
     }, timeoutMs);
 
-    req.on('close', () => clearTimeout(timer));
     req.on('error', (err) => finish(err));
     req.end();
   });
