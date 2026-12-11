@@ -1668,20 +1668,23 @@ export function createDocsCheckHandler({
     const isValidSitemap = res => Boolean(res && res.ok && /<urlset|<sitemapindex/i.test(res.text));
     let sitemapRes = sitemapRootRes;
     if (!isValidSitemap(sitemapRes) && robotsParsed?.sitemaps.length) {
-      const altSitemapUrl = robotsParsed.sitemaps.find(raw => {
+      const altSitemapUrls = robotsParsed.sitemaps.filter(raw => {
         try {
           const parsed = new URL(raw);
           return parsed.origin === origin && parsed.href !== `${origin}/sitemap.xml`;
         } catch {
           return false;
         }
-      });
-      if (altSitemapUrl) {
+      }).slice(0, 3);
+      for (const altSitemapUrl of altSitemapUrls) {
         const robotsSitemapRes = await probeUrl(probed, 'Sitemap (robots.txt)', altSitemapUrl, {
           accept: 'application/xml,text/xml,*/*;q=0.5',
           maxBytes: 256 * 1024,
         });
-        if (isValidSitemap(robotsSitemapRes)) sitemapRes = robotsSitemapRes;
+        if (isValidSitemap(robotsSitemapRes)) {
+          sitemapRes = robotsSitemapRes;
+          break;
+        }
       }
     }
     const hasHashRoute = /^#\//.test(finalParsed.hash);
