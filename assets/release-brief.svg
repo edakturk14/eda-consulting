@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="243" style="background:#b9c6ee" viewBox="0 0 432 220" role="img" aria-labelledby="flow-title flow-desc">
+<title id="flow-title">From GitHub to a launch brief</title>
+<desc id="flow-desc">Release notes and pull requests flow into a brief with a launch angle, documentation to update, and a list of who to tell.</desc>
+<style>
+text{font:16px sans-serif;fill:#edefff}
+.flow-label{fill:#1a2244}
+.flow-input{fill:#202844;stroke:#46548a}
+.flow-icon-bg{fill:#26345a}
+</style><defs>
+<pattern id="rb-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0v20" fill="none" stroke="#262e50" stroke-width=".65"/></pattern>
+<linearGradient id="rb-card" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#202958"/><stop offset="1" stop-color="#111729"/></linearGradient>
+<radialGradient id="rb-halo"><stop stop-color="#485ad0" stop-opacity=".27"/><stop offset="1" stop-color="#485ad0" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="432" height="220" fill="#b9c6ee"/><rect width="432" height="220" fill="url(#rb-grid)" opacity=".11"/><ellipse cx="305" cy="112" rx="124" ry="102" fill="url(#rb-halo)"/>
+<text class="flow-label" x="26" y="36">GitHub</text><text class="flow-label" x="246" y="36">Release brief</text>
+<g fill="none" stroke="#374688" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+<path d="M178 83h14c15 0 19 4 19 18v19m-33 37h14c15 0 19-4 19-18v-19h35"/><circle cx="211" cy="120" r="4.5" fill="#a6b5ff" stroke="#202d61" stroke-width="2"/>
+</g>
+<rect class="flow-input" x="26" y="57" width="152" height="52" rx="8"/><rect class="flow-input" x="26" y="131" width="152" height="52" rx="8"/>
+<rect class="flow-icon-bg" x="38" y="70" width="26" height="26" rx="6"/><rect class="flow-icon-bg" x="38" y="144" width="26" height="26" rx="6"/>
+<g fill="none" stroke="#bdcaff" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+<path d="M46 76h7l4 4v10H46z M53 76v4h4 M49 83h5 M49 86h5"/>
+<path d="M47 153v8m0-3c6.2 0 8-2.5 8-6"/><circle cx="47" cy="151" r="1.7"/><circle cx="55" cy="150" r="1.7"/><circle cx="47" cy="163" r="1.7"/>
+</g>
+<text class="flow-text" x="74" y="88">Release notes</text><text class="flow-text" x="74" y="162">Pull requests</text>
+<rect x="246" y="57" width="160" height="126" rx="9" fill="url(#rb-card)" stroke="#5a70c4" stroke-width="1.1"/>
+<path d="M246 93h160" stroke="#43548d" stroke-width="1"/>
+<circle cx="263" cy="75" r="3" fill="#b9c8ff"/><path d="M275 75h55" fill="none" stroke="#8698e1" stroke-width="2" stroke-linecap="round" opacity=".72"/>
+<g fill="none" stroke="#adbdff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M263 114l3 3 5-6m-8 25 3 3 5-6m-8 25 3 3 5-6"/>
+</g>
+<text class="flow-output" x="280" y="120">What to share</text><text class="flow-output" x="280" y="142">Docs to update</text><text class="flow-output" x="280" y="164">Who to reach</text>
+</svg>

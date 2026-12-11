@@ -11,15 +11,27 @@ import {loadThumbnails, imageSizes} from './thumbnails.mjs';
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
 const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-let template = await read('content/layout.html');
+const layout = await read('content/layout.html');
 // Content-based URLs keep repeat visitors on the current CSS/runtime without
 // relying on manual version bumps or a particular host's cache headers.
-for (const [, asset] of template.matchAll(/(?:src|href)="(\/[^"?#]+\.(?:css|js|png|svg|ico))"/g)) {
-  const version = createHash('sha256').update(await readFile(new URL(asset.slice(1), root))).digest('hex').slice(0, 12);
-  template = template.replaceAll(`"${asset}"`, `"${asset}?v=${version}"`);
+async function versionAssets(template) {
+  for (const [, asset] of template.matchAll(/(?:src|href)="(\/[^"?#]+\.(?:css|js|png|svg|ico))"/g)) {
+    const version = createHash('sha256').update(await readFile(new URL(asset.slice(1), root))).digest('hex').slice(0, 12);
+    template = template.replaceAll(`"${asset}"`, `"${asset}?v=${version}"`);
+  }
+  return template;
 }
+const template = await versionAssets(layout.replace('{{routeAssets}}', '<script src="/navigation.js" defer></script>'));
+// Use full document navigation on the tool page so Back restores its form and handlers.
+const toolTemplate = await versionAssets(layout.replace('{{routeAssets}}',
+  '<link rel="stylesheet" href="/release-brief.css" />\n  <script src="/release-brief.js" defer></script>'));
 const thumbnails = await loadThumbnails(root, items);
 const external = (url, label, className = '') => `<a${className ? ` class="${className}"` : ''} href="${escape(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+
+function projectLink(url, label, className) {
+  if (url.startsWith('/work/')) return `<a class="${className}" href="${escape(url)}">${label}</a>`;
+  return external(url, label, className);
+}
 
 function card(item, index) {
   const image = `/${item.image}`;
@@ -36,11 +48,11 @@ function card(item, index) {
   }
   const metadata = item.category ? writingMetadata(item) : escape(item.meta).replace(/\b\d{4}[–—-]\d{4}\b/g, range => `<span class="date-range">${range}</span>`);
   const caption = `<div class="card-caption"><${heading}>${escape(item.title)}</${heading}><p class="card-meta">${metadata}</p></div>`;
-  const main = item.group === 'community' ? visual + caption : external(item.links?.[0]?.[1] || image, visual + caption, 'card-main-link');
+  const main = item.group === 'community' ? visual + caption : projectLink(item.links?.[0]?.[1] || image, visual + caption, 'card-main-link');
   // Video thumbnails and titles already link to the first destination.
   // Keep the other platforms without repeating that same watch link.
   const additionalLinks = item.section === 'work' && item.group === 'videos' ? (item.links || []).slice(1) : (item.links || []);
-  const links = additionalLinks.map(([label, url]) => external(url, `${escape(label)} <span aria-hidden="true">↗</span>`, 'external-link')).join('\n');
+  const links = additionalLinks.map(([label, url]) => projectLink(url, `${escape(label)} <span aria-hidden="true">↗</span>`, 'external-link')).join('\n');
   return `<article class="card" id="card-${item.id}"${item.category ? ` data-writing-filter="${writingFilter(item)}"` : ''}><div class="card-inner">${main}${item.description ? `<p class="card-description">${escape(item.description)}</p>` : ''}<div class="card-links">${links}</div></div></article>`;
 }
 
@@ -110,7 +122,7 @@ function portfolio(section) {
 }
 
 for (const page of pages) {
-  let content = ['home', 'experience', 'work-with-me'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
+  let content = ['home', 'experience', 'work-with-me', 'release-brief'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
   if (page.id === 'home') content = content.replace('{{homeProjects}}', homeProjects()).replace('{{latestWriting}}', latestWriting());
   if (page.id === 'work-with-me') {
     content = content.replace('{{serviceOptions}}', services.map(service => `<option value="${escape(service.name)}">${escape(service.name)}</option>`).join(''));
@@ -124,10 +136,10 @@ for (const page of pages) {
       return `<details class="service-question"><summary>${escape(question.question)}<svg class="faq-toggle" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></summary><div class="service-answer"><p>${answer}</p></div></details>`;
     }).join('\n'));
   }
-  const navigationPages = [...pages.filter(item => !['experience', 'home'].includes(item.id)), pages.find(item => item.id === 'home')];
-  const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === page.id ? ' aria-current="page"' : ''}><svg class="nav-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg><span>${item.label}</span></a>`).join('\n');
+  const navigationPages = [...pages.filter(item => !item.parent && !['experience', 'home'].includes(item.id)), pages.find(item => item.id === 'home')];
+  const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === (page.parent || page.id) ? ' aria-current="page"' : ''}><svg class="nav-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg><span>${item.label}</span></a>`).join('\n');
   const values = {content, navigation, year:new Date().getUTCFullYear(), title:escape(page.title), description:escape(page.description), origin, canonical:`${origin}${page.path}`, siteName:escape(studio.name), socialImage:escape(`${origin}${social.image}`), socialAlt:escape(social.alt), socialWidth:social.width, socialHeight:social.height, structuredData:structuredData(page)};
-  const html = template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
+  const html = (page.id === 'release-brief' ? toolTemplate : template).replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
   const directory = new URL(`.${page.path}`, root);
   await mkdir(directory, {recursive:true});
   await writeFile(new URL('index.html', directory), html);

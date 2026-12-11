@@ -5,7 +5,7 @@ from urllib.parse import urlsplit, unquote
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTES = ['/', '/experience/', '/work/', '/writing/', '/work-with-us/']
+ROUTES = ['/', '/experience/', '/work/', '/work/release-brief/', '/writing/', '/work-with-us/']
 NAV_ROUTES = ['/work/', '/writing/', '/work-with-us/', '/#about']
 
 
@@ -55,7 +55,8 @@ site_origin = pages['/'].canonical.rstrip('/')
 assert {'about', 'background-title'} <= pages['/'].ids, 'Keep the clean About target and legacy bookmarks working'
 for route, page in pages.items():
     assert page.headings == 1, f'Expected one main heading: {route}'
-    assert page.current == ([route] if route in NAV_ROUTES else []), f'Incorrect active navigation: {route}'
+    active = '/work/' if route == '/work/release-brief/' else route
+    assert page.current == ([active] if active in NAV_ROUTES else []), f'Incorrect active navigation: {route}'
     assert page.canonical == site_origin + route
     assert page.navigation == NAV_ROUTES, f'Incorrect navigation: {route}'
     assert '{{' not in page.file.read_text(), f'Unrendered template: {route}'
@@ -71,7 +72,9 @@ for route, page in pages.items():
             file = ROOT / target_route.lstrip('/')
             assert file.is_file(), f'Missing asset: {route} → {link}'
 
-assert pages['/work/'].cards == 14
+assert pages['/work/'].cards == 15
+assert '/work/release-brief/' in pages['/work/'].links
+assert '/work/#work-tools' in pages['/work/release-brief/'].links
 assert pages['/writing/'].cards == 3
 assert pages['/experience/'].roles == 5
 sitemap = ET.parse(ROOT / 'sitemap.xml')
