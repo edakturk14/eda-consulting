@@ -358,3 +358,51 @@ test('counts indented code fences nested in Markdown lists and respects query st
   const robots = data.categories[0].checks.find(c => c.id === 'robots-crawlers');
   assert.equal(robots.status, 'pass');
 });
+
+test('closes quoted code fences when blockquote ends and ignores 4-space-indented literal fences inside top-level code blocks', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const quotedMd = [
+    '# Quoted Guide',
+    '',
+    '> ```bash',
+    '> echo hello',
+    '',
+    '## Next Steps',
+    '',
+    'Follow the [Quickstart](./quickstart.md).',
+  ].join('\n');
+  const literalFenceMd = [
+    '# Markdown Example',
+    '',
+    '```markdown',
+    'Example fence inside code:',
+    '    ```',
+    'still inside the outer block',
+    '```',
+    '',
+    '## After Code',
+    '',
+    'See our [GitHub repo](https://github.com/acme/literal).',
+  ].join('\n');
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      if (url === 'https://docs.fence.example/quoted.md') return fakeResponse(quotedMd, {contentType: 'text/markdown'});
+      if (url === 'https://docs.fence.example/literal.md') return fakeResponse(literalFenceMd, {contentType: 'text/markdown'});
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+
+  const res1 = mockRes();
+  await handler(mockReq({url: 'https://docs.fence.example/quoted.md'}), res1);
+  assert.equal(res1.json().metrics.headingCount, 2);
+
+  const res2 = mockRes();
+  await handler(mockReq({url: 'https://docs.fence.example/literal.md'}), res2);
+  const data2 = res2.json();
+  assert.equal(data2.metrics.headingCount, 2);
+  assert.equal(data2.metrics.codeBlockCount, 1);
+  const repoCheck = data2.categories[4].checks.find(c => c.id === 'agent-files-repo');
+  assert.equal(repoCheck.status, 'warn');
+  assert.match(repoCheck.evidence, /GitHub/i);
+});

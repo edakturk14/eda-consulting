@@ -516,53 +516,88 @@ function analyzeMarkdown(markdown, baseUrl = '') {
   let fenceChar = '';
   let fenceLen = 0;
   let fenceLang = '';
+  let fenceIndent = 0;
+  let fenceQuoteDepth = 0;
   let fenceLines = [];
 
+  const flushFence = () => {
+    const body = fenceLines.join('\n').trim();
+    if (body.length >= 10) {
+      codeBlocks.push({text: body, language: fenceLang});
+    }
+    inFence = false;
+    fenceChar = '';
+    fenceLen = 0;
+    fenceLang = '';
+    fenceIndent = 0;
+    fenceQuoteDepth = 0;
+    fenceLines = [];
+  };
+
+  const stripQuotes = (rawLine) => {
+    let rest = rawLine;
+    let depth = 0;
+    while (/^\s{0,3}>/.test(rest)) {
+      depth++;
+      rest = rest.replace(/^\s{0,3}> ?/, '');
+    }
+    return {depth, rest};
+  };
+
   for (const line of lines) {
-    if (!inFence) {
-      const openMatch = line.match(/^\s*(?:>\s*)*(`{3,}|~{3,})([^\n]*)$/);
-      if (openMatch) {
-        const marker = openMatch[1];
-        const info = openMatch[2].trim();
-        if (marker[0] !== '`' || !info.includes('`')) {
-          inFence = true;
-          fenceChar = marker[0];
-          fenceLen = marker.length;
-          fenceLang = (info.split(/\s+/)[0] || '').toLowerCase();
-          fenceLines = [];
+    if (inFence) {
+      const {depth, rest} = stripQuotes(line);
+      if (fenceQuoteDepth > 0 && depth < fenceQuoteDepth) {
+        flushFence();
+        // Fall through to parse this line outside the ended blockquote.
+      } else {
+        const inner = fenceQuoteDepth > 0 ? rest : line;
+        const closeMatch = inner.match(/^([ \t]*)(`{3,}|~{3,})\s*$/);
+        if (
+          closeMatch &&
+          closeMatch[2][0] === fenceChar &&
+          closeMatch[2].length >= fenceLen &&
+          closeMatch[1].length <= fenceIndent + 3
+        ) {
+          flushFence();
           continue;
         }
-      }
-      const headingMatch = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*$/);
-      if (headingMatch) {
-        headings.push({level: headingMatch[1].length, text: headingMatch[2].trim()});
-      }
-      for (const match of line.matchAll(/\[([^\]]+)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g)) {
-        const href = match[2].trim();
-        if (!href || href.startsWith('#') || /^mailto:|^javascript:/i.test(href)) continue;
-        let resolved = href;
-        if (baseUrl) {
-          try { resolved = new URL(href, baseUrl).href; } catch { continue; }
-        }
-        links.push({text: match[1].trim(), href, resolved});
-      }
-    } else {
-      const closePattern = new RegExp(`^\\s*(?:>\\s*)*${fenceChar}{${fenceLen},}\\s*$`);
-      if (closePattern.test(line)) {
-        const body = fenceLines.join('\n').trim();
-        if (body.length >= 10) {
-          codeBlocks.push({text: body, language: fenceLang});
-        }
-        inFence = false;
-        fenceChar = '';
-        fenceLen = 0;
-        fenceLang = '';
-        fenceLines = [];
-      } else {
-        fenceLines.push(line);
+        fenceLines.push(inner);
+        continue;
       }
     }
+
+    const {depth, rest} = stripQuotes(line);
+    const openMatch = rest.match(/^([ \t]*)(`{3,}|~{3,})([^\n]*)$/);
+    if (openMatch) {
+      const marker = openMatch[2];
+      const info = openMatch[3].trim();
+      if (marker[0] !== '`' || !info.includes('`')) {
+        inFence = true;
+        fenceChar = marker[0];
+        fenceLen = marker.length;
+        fenceLang = (info.split(/\s+/)[0] || '').toLowerCase();
+        fenceIndent = openMatch[1].length;
+        fenceQuoteDepth = depth;
+        fenceLines = [];
+        continue;
+      }
+    }
+    const headingMatch = rest.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*$/);
+    if (headingMatch) {
+      headings.push({level: headingMatch[1].length, text: headingMatch[2].trim()});
+    }
+    for (const match of rest.matchAll(/\[([^\]]+)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g)) {
+      const href = match[2].trim();
+      if (!href || href.startsWith('#') || /^mailto:|^javascript:/i.test(href)) continue;
+      let resolved = href;
+      if (baseUrl) {
+        try { resolved = new URL(href, baseUrl).href; } catch { continue; }
+      }
+      links.push({text: match[1].trim(), href, resolved});
+    }
   }
+  if (inFence) flushFence();
 
   return {
     bytes: Buffer.byteLength(text, 'utf8'),
