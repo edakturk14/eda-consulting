@@ -448,4 +448,11 @@ test('returns platform, deductions, per-check intel, agent Link headers, and fai
   assert.ok(Array.isArray(data.deductions) && data.deductions.length > 0);
   assert.ok(data.deductions[0].lostPoints >= data.deductions[data.deductions.length - 1].lostPoints);
   assert.ok(data.fixes.every(f => typeof f.potentialPoints === 'number'));
+  for (const cat of data.categories) {
+    for (const check of cat.checks) {
+      for (const item of check.intel || []) {
+        assert.doesNotMatch(String(item.value), /\b(?:undefined|NaN)\b/);
+      }
+    }
+  }
 });

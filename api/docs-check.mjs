@@ -1832,7 +1832,7 @@ export function createDocsCheckHandler({
     ];
 
     anchorsCheck.intel = [
-      {label: 'Anchored H2/H3', value: `${anchoredSubHeadings.length} of ${subHeadings.length}`},
+      {label: 'Anchored H2/H3', value: `${anchoredSubHeadings} of ${subHeadings.length}`},
       ...(missingAnchorHeadings.length ? [{label: 'Headings missing #id', value: missingAnchorHeadings.join(' · ')}] : []),
     ];
 
