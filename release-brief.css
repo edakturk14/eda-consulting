@@ -32,11 +32,19 @@
 #rb :is(.hint,.status,.example-cta,.section-bar p,.tier-name span,.repo-meta,.callout,.tag,.progress-number) { margin:0; font:400 var(--text-meta)/1.6 var(--font-body); color:var(--muted); letter-spacing:0; text-transform:none; }
 #rb button.example-cta { color:var(--accent); padding:0; border:0; background:none; }
 #rb .status:not(:empty) { margin-top:8px; color:var(--ink); }
-#rb .comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; margin-bottom:48px; }
+#rb .comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; }
 #rb .comparison section { border:var(--border-subtle); border-radius:var(--radius-card); padding:var(--space-28); }
 #rb h2 { font:var(--weight-regular) var(--section-title-size)/var(--leading-heading) var(--font-body); letter-spacing:-.5px; margin:0; }
-#rb .tier-name h2 { font-size:var(--text-card); font-weight:var(--weight-strong); line-height:1.5; letter-spacing:-.15px; }
-#rb .comparison section:first-child span,#rb .section-bar .eyebrow { color:var(--accent); }
+#rb .tier-name h3 { font-size:var(--text-card); font-weight:var(--weight-strong); line-height:1.5; letter-spacing:-.15px; }
+#rb .section-bar .eyebrow { color:var(--accent); }
+#rb .plans { margin-bottom:48px; }
+#rb .plans>h2 { margin-bottom:var(--space-20); }
+#rb .tier-name { align-items:center; }
+#rb .tier-name span { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border:var(--border-subtle); border-radius:var(--radius-control); white-space:nowrap; }
+#rb .tier-name span::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--muted); }
+#rb .comparison section:first-child { border-color:var(--accent); }
+#rb .comparison section:first-child .tier-name span { color:var(--accent); }
+#rb .comparison section:first-child .tier-name span::before { background:var(--accent); }
 #rb ul { list-style:none; padding:0; margin:0; }
 #rb .comparison ul { margin-top:var(--space-12); padding-left:var(--space-20); list-style:disc; }
 #rb .comparison li { color:var(--body-copy); font-size:var(--text-body); line-height:1.5; }
@@ -88,7 +96,8 @@
   #rb :is(.form-row,.hint-row) { flex-direction:column; }
   #rb .example-cta { padding:6px 0; }
   #rb :is(.comparison,.report-grid) { grid-template-columns:1fr; }
-  #rb .comparison { gap:16px; margin-bottom:32px; }
+  #rb .comparison { gap:16px; }
+  #rb .plans { margin-bottom:32px; }
   #rb .comparison section { padding:20px; }
   #rb .section-bar .meta { display:none; }
   #rb :is(.plan-row,.source-row) { grid-template-columns:auto minmax(0,1fr); }
