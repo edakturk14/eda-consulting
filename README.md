@@ -23,6 +23,7 @@ npm test
 - `content/services.mjs`: service cards, enquiry options and FAQ.
 - `content/work-with-me.html`: services page, recommendations and contact form.
 - `content/gallery.mjs`: selected projects and proof links.
+- `content/release-brief.html`, `release-brief.css` and `release-brief.js`: the Release Brief tool under Projects → Tools.
 - `content/writing-posts.json` and `content/writing.mjs`: Writing archive and selected posts.
 - `content/site.mjs`: route metadata and canonical origin.
 - `content/seo.mjs`: linked identity/service/FAQ data and the generated `llms.txt` reading guide.

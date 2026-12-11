@@ -102,6 +102,11 @@ class ContentTests(unittest.TestCase):
                 a = image.attributes
                 self.assertEqual(a["loading"], "eager" if index < 3 else "lazy")
                 self.assertTrue(a["alt"])
+                if a["src"] == "/assets/release-brief.svg":
+                    # The tool illustration scales directly without raster variants.
+                    self.assertTrue((ROOT / a["src"].lstrip("/")).is_file())
+                    self.assertNotIn("srcset", a)
+                    continue
                 self.assertIn("100vw", a["sizes"])
                 self.assertIn("max-width: 700px", a["sizes"])
                 self.assertIn("max-width: 1099px", a["sizes"])

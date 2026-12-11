@@ -51,7 +51,7 @@ test('each route has aligned search, sharing, canonical and linked page metadata
     assert.equal(studio.name, 'Push to Prod Studio');
     assert.equal(studio.founder['@id'], person['@id']);
     assert.equal(website.publisher['@id'], studio['@id']);
-    assert.equal(webpage.about['@id'], ['home','work-with-me'].includes(page.id) ? studio['@id'] : person['@id']);
+    assert.equal(webpage.about['@id'], ['home','work-with-me','release-brief'].includes(page.id) ? studio['@id'] : person['@id']);
     assert.equal(person.url, `${origin}/#about`);
     assert.equal(studio.mainEntityOfPage['@id'], `${origin}/#webpage`);
     if (page.id === 'home') assert.equal(webpage.mainEntity['@id'], studio['@id']);
@@ -157,14 +157,14 @@ test('one origin edit changes generated URLs without changing live hosting setti
     if (cname !== null) fs.writeFileSync(path.join(sandbox, 'CNAME'), cname);
     fs.writeFileSync(path.join(sandbox, 'content/site.mjs'), originalConfig.replace(/export const origin = '[^']+';/, "export const origin = 'https://edaakturk.com';"));
     execFileSync(process.execPath, ['scripts/build.mjs'], {cwd:sandbox, stdio:'pipe'});
-    for (const route of ['', 'experience/', 'work/', 'writing/', 'work-with-us/', 'events/']) {
+    for (const route of ['', 'experience/', 'work/', 'work/release-brief/', 'writing/', 'work-with-us/', 'events/']) {
       const html = fs.readFileSync(path.join(sandbox, route, 'index.html'), 'utf8');
       assert.ok(html.includes('https://edaakturk.com/'));
       assert.ok(!html.includes('https://www.edatweets.com'));
     }
     assert.match(fs.readFileSync(path.join(sandbox, 'robots.txt'), 'utf8'), /Sitemap: https:\/\/edaakturk\.com\/sitemap\.xml/);
     const sitemap = fs.readFileSync(path.join(sandbox, 'sitemap.xml'), 'utf8');
-    assert.equal((sitemap.match(/<loc>https:\/\/edaakturk\.com/g) || []).length, 5);
+    assert.equal((sitemap.match(/<loc>https:\/\/edaakturk\.com/g) || []).length, 6);
     assert.ok(!sitemap.includes('www.edatweets.com'));
     const guide = fs.readFileSync(path.join(sandbox, 'llms.txt'), 'utf8');
     assert.ok(guide.includes('](https://edaakturk.com/work-with-us/)'));

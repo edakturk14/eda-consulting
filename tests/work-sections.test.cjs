@@ -7,11 +7,12 @@ const source = readFileSync('work-sections.js', 'utf8');
 test('generated Projects jumps explicitly retain the work route even from a Home URL', () => {
   const html = readFileSync('work/index.html', 'utf8');
   const jumps = [...html.matchAll(/<a href="([^"]+)" data-work-section/g)];
-  assert.equal(jumps.length, 3);
+  assert.equal(jumps.length, 4);
+  assert.ok(html.includes('<option value="#work-tools">Tools</option>'));
   for (const [, href] of jumps) {
     const url = new URL(href, 'https://example.com/?v=older-home');
     assert.equal(url.pathname, '/work/');
-    assert.match(url.hash, /^#work-(community|videos|talks)$/);
+    assert.match(url.hash, /^#work-(community|videos|talks|tools)$/);
     assert.ok(html.includes(`id="${url.hash.slice(1)}"`));
   }
 });
