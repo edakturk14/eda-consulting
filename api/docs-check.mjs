@@ -1912,10 +1912,22 @@ export function createDocsCheckHandler({
       score: cat.checks.reduce((sum, c) => sum + c.points, 0),
     }));
 
-    let totalScore = categories.reduce((sum, cat) => sum + cat.score, 0);
-    if (blocked) totalScore = Math.min(totalScore, 20);
+    const rawTotal = categories.reduce((sum, cat) => sum + cat.score, 0);
+    const totalScore = blocked ? Math.min(rawTotal, 20) : rawTotal;
 
     const deductions = [];
+    if (blocked && rawTotal > totalScore) {
+      deductions.push({
+        id: 'ssr-content',
+        title: 'Bot wall / auth gate score cap',
+        category: 'Clean Markdown & HTML noise',
+        lostPoints: rawTotal - totalScore,
+        points: totalScore,
+        maxPoints: rawTotal,
+        status: 'fail',
+        evidence: `Score capped at 20/100 (down from ${rawTotal}) because plain HTTP requests hit a bot challenge or auth wall.`,
+      });
+    }
     for (const cat of categories) {
       for (const check of cat.checks) {
         const lostPoints = check.maxPoints - check.points;
