@@ -68,6 +68,7 @@
 #dr .deductions-box { margin:0 0 22px; padding:16px 18px; border:var(--border-subtle); border-radius:var(--radius-card); background:var(--surface-hover); }
 #dr .deductions-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
 #dr .deductions-head h3 { font-size:15px; font-weight:600; color:var(--ink); }
+#dr .deductions-hint { font-size:12px; color:var(--muted); }
 #dr .deductions-list { list-style:none; padding:0; margin:0; display:grid; gap:8px; }
 #dr .deduction-item { display:grid; grid-template-columns:56px minmax(0,1fr); gap:10px; align-items:baseline; font-size:var(--text-meta); line-height:1.5; }
 #dr .deduction-pts { font-weight:600; font-variant-numeric:tabular-nums; color:#f87171; }
@@ -112,7 +113,7 @@
 :root:not([data-theme='dark']) #dr .tabbar button[aria-selected=true]::after { content:''; position:absolute; left:12px; bottom:5px; width:24px; height:2px; background:var(--accent); }
 #dr .pane { padding:24px 0; }
 
-#dr .cat-bars { margin:0 0 28px; padding:var(--space-20); border:var(--border-subtle); border-radius:var(--radius-card); }
+#dr .cat-bars { margin:0 0 22px; padding:0 0 18px; border-bottom:var(--border-subtle); }
 #dr .cat-bars-list { list-style:none; padding:0; margin:0; }
 #dr .cat-bar-row { display:grid; grid-template-columns:minmax(150px,1.2fr) 2fr 5ch; align-items:center; gap:var(--space-12); margin-top:10px; font-size:var(--text-interface); }
 #dr .cat-bar-row:first-child { margin-top:0; }
@@ -143,7 +144,9 @@
 #dr progress::-webkit-progress-value { background:var(--primary); }
 #dr progress::-moz-progress-bar { background:var(--primary); }
 #dr .fix-list,#dr .probe-list { list-style:none; padding:0; margin:0; }
-#dr .fix-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:14px; align-items:start; padding:18px 0; border-bottom:var(--border-subtle); }
+#dr .fix-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:14px; align-items:start; padding:18px 0; border-bottom:var(--border-subtle); transition:opacity .15s ease; }
+#dr .fix-row.is-done { opacity:.55; }
+#dr .fix-row.is-done label { text-decoration:line-through; color:var(--muted); }
 #dr .fix-row input { accent-color:var(--primary); width:17px; height:17px; margin-top:3px; cursor:pointer; }
 #dr .fix-row label { cursor:pointer; font-weight:500; color:var(--ink); }
 #dr .fix-row p { margin:6px 0 0; color:var(--body-copy); }

@@ -383,7 +383,7 @@
       .join('');
     return `<div class="deductions-head">
         <h3>Why ${Number(report.score)}/100 — where ${totalLost} pts were lost</h3>
-        <span class="meta-chip">Click any item to inspect data</span>
+        <span class="deductions-hint">Click any item to inspect data</span>
       </div>
       <ul class="deductions-list">${rows}</ul>`;
   }
@@ -391,14 +391,13 @@
   function renderIntel(check) {
     const items = Array.isArray(check.intel) ? check.intel.filter((item) => item && item.label && item.value) : [];
     if (!items.length) return '';
-    const openAttr = check.status !== 'pass' ? ' open' : '';
     const rows = items
       .map((item) => {
         const val = item.kind === 'code' ? `<code>${esc(item.value)}</code>` : esc(item.value);
         return `<dt>${esc(item.label)}</dt><dd>${val}</dd>`;
       })
       .join('');
-    return `<details class="check-intel"${openAttr}>
+    return `<details class="check-intel">
       <summary>Inspect data (${items.length})</summary>
       <dl class="intel-grid">${rows}</dl>
     </details>`;
@@ -501,11 +500,11 @@
     const items = report.fixes
       .map((fix, idx) => {
         const boxId = `fix-item-${idx}`;
-        const checked = checkedFixes.has(fix.id) ? ' checked' : '';
-        const tone = fix.impact === 'high' ? 'fail' : fix.impact === 'medium' ? 'warn' : 'pass';
+        const isDone = checkedFixes.has(fix.id);
+        const checked = isDone ? ' checked' : '';
         const ptsBadge = fix.potentialPoints ? `<span class="pts-gain">+${fix.potentialPoints} pts</span>` : '';
         const snippet = fix.snippet ? `<pre class="fix-snippet"><code>${esc(fix.snippet)}</code></pre>` : '';
-        return `<li class="fix-row">
+        return `<li class="fix-row${isDone ? ' is-done' : ''}">
           <input type="checkbox" id="${boxId}" data-fix-id="${esc(fix.id)}"${checked} />
           <div>
             <label for="${boxId}">${esc(fix.title)}</label>
@@ -513,10 +512,7 @@
             <p class="check-why">Observed: ${esc(fix.evidence)}</p>
             ${snippet}
           </div>
-          <div class="fix-badges">
-            ${ptsBadge}
-            <span class="pill pill-${tone}">${esc(fix.impact)}</span>
-          </div>
+          <div class="fix-badges">${ptsBadge}</div>
         </li>`;
       })
       .join('');
@@ -658,6 +654,8 @@
           const id = box.dataset.fixId;
           if (box.checked) checkedFixes.add(id);
           else checkedFixes.delete(id);
+          const row = box.closest('.fix-row');
+          if (row) row.classList.toggle('is-done', box.checked);
           updateFixProgress();
         });
       }
@@ -808,12 +806,13 @@
       if (!current) return;
       const md = toMarkdown(current);
       const live = $('copy-live');
+      const labelEl = copyBtn.querySelector('.copy-label') || copyBtn;
       try {
         await navigator.clipboard.writeText(md);
         if (live) live.textContent = 'Report copied to clipboard.';
-        copyBtn.textContent = 'Copied';
+        labelEl.textContent = 'Copied';
         setTimeout(() => {
-          copyBtn.textContent = 'Copy report';
+          labelEl.textContent = 'Copy report';
         }, 1800);
       } catch {
         if (live) live.textContent = 'Could not copy automatically.';
