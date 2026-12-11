@@ -1,0 +1,1505 @@
+import {createHash} from 'node:crypto';
+import {lookup as dnsLookup} from 'node:dns/promises';
+import {isIP} from 'node:net';
+
+const bodyLimit = 8192;
+const maxResponseBytes = 1024 * 1024 * 1.5; // 1.5 MB cap per fetched document
+const maxRedirects = 5;
+const windowMs = 15 * 60 * 1000;
+const maxChecksPerWindow = 20;
+const defaultTimeoutMs = 8000;
+const probeTimeoutMs = 4500;
+const userAgent = 'PushToProdDocsCheck/1.0 (+https://www.edaakturk.com/work/docs-readiness/)';
+
+const aiCrawlers = ['GPTBot', 'ClaudeBot', 'Anthropic-ai', 'OAI-SearchBot', 'PerplexityBot', 'CCBot'];
+
+function json(response, status, body) {
+  response.statusCode = status;
+  response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.end(JSON.stringify(body));
+}
+
+async function readBody(request) {
+  if (Number(request.headers['content-length']) > bodyLimit) throw {status: 413};
+  const parsed = request.body;
+  if (parsed !== undefined) {
+    if (Buffer.byteLength(JSON.stringify(parsed)) > bodyLimit) throw {status: 413};
+    return parsed;
+  }
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of request) {
+    length += Buffer.byteLength(chunk);
+    if (length > bodyLimit) throw {status: 413};
+    chunks.push(Buffer.from(chunk));
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+export function isPrivateIp(address) {
+  if (!address || typeof address !== 'string') return true;
+  const clean = address.toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  if (clean.startsWith('::ffff:')) return isPrivateIp(clean.slice(7));
+  const version = isIP(clean);
+  if (version === 4) {
+    const parts = clean.split('.').map(Number);
+    if (parts.length !== 4 || parts.some(n => Number.isNaN(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a === 169 && b === 254) return true; // link-local / cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 192 && b === 0 && (parts[2] === 0 || parts[2] === 2)) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a >= 224) return true; // multicast / reserved
+    return false;
+  }
+  if (version === 6) {
+    if (clean === '::' || clean === '::1') return true;
+    const first = parseInt(clean.split(':')[0] || '0', 16);
+    if (Number.isNaN(first)) return true;
+    if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+    if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+    if ((first & 0xff00) === 0xff00) return true; // multicast
+    if (clean.startsWith('2001:db8:')) return true;
+    return false;
+  }
+  return true;
+}
+
+export function normalizeTargetUrl(raw) {
+  if (typeof raw !== 'string') return {error: 'Paste a public docs URL to check.'};
+  let value = raw.trim();
+  if (!value) return {error: 'Paste a public docs URL to check.'};
+  if (value.length > 600) return {error: 'That URL is too long to check.'};
+  if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return {error: 'Enter a valid http or https URL.'};
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) return {error: 'Only http and https URLs are supported.'};
+  if (parsed.username || parsed.password) return {error: 'URLs with embedded credentials are not allowed.'};
+  const host = parsed.hostname.toLowerCase();
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.home.arpa') ||
+    (!host.includes('.') && !isIP(host.replace(/^\[|\]$/g, '')))
+  ) {
+    return {error: 'Enter a public documentation domain, not a local address.'};
+  }
+  if (isIP(host.replace(/^\[|\]$/g, '')) && isPrivateIp(host)) {
+    return {error: 'Private or local network addresses cannot be checked.'};
+  }
+  return {url: parsed};
+}
+
+async function assertPublicHost(url, resolveDns) {
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new Error('Blocked local hostname');
+  }
+  if (isIP(host)) {
+    if (isPrivateIp(host)) throw new Error('Blocked private IP');
+    return;
+  }
+  const records = await resolveDns(host);
+  if (!records || !records.length) throw new Error('Could not resolve host');
+  for (const record of records) {
+    const addr = typeof record === 'string' ? record : record.address;
+    if (isPrivateIp(addr)) throw new Error('Blocked private IP');
+  }
+}
+
+async function readBoundedText(response, limit = maxResponseBytes) {
+  const contentLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > limit) {
+    // Still read up to limit if body exists, so giant docs pages can be audited without OOM.
+  }
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const text = await response.text();
+    const bytes = Buffer.byteLength(text, 'utf8');
+    return {text: text.slice(0, limit), bytes, truncated: bytes > limit};
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  let truncated = false;
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      if (total + chunk.length > limit) {
+        const remaining = limit - total;
+        if (remaining > 0) chunks.push(chunk.subarray(0, remaining));
+        total = limit;
+        truncated = true;
+        try { await reader.cancel(); } catch {}
+        break;
+      }
+      chunks.push(chunk);
+      total += chunk.length;
+    }
+  } catch {
+    // Return partial content if stream aborted after reading
+  }
+  return {text: Buffer.concat(chunks).toString('utf8'), bytes: total, truncated};
+}
+
+function isHtmlDocument(text, contentType = '') {
+  const ct = String(contentType || '').toLowerCase();
+  if (ct.includes('text/html') || ct.includes('application/xhtml')) return true;
+  const sample = String(text || '').trimStart().slice(0, 600).toLowerCase();
+  return /^<!doctype\s+html\b|^<html\b|^<head\b|^<body\b/.test(sample);
+}
+
+function isMarkdownContentType(contentType = '') {
+  const ct = String(contentType || '').toLowerCase();
+  return ct.includes('text/markdown') || ct.includes('text/x-markdown');
+}
+
+function isBotChallenge(status, text) {
+  if (status === 401 || status === 403 || status === 429) return true;
+  const sample = String(text || '').slice(0, 4000);
+  return /cf-browser-verification|just a moment\.\.\.|checking your browser|attention required!\s*\|\s*cloudflare|enable javascript and cookies to continue|access denied.*akamai|captcha-delivery/i.test(sample);
+}
+
+function decodeEntities(value) {
+  return String(value || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_, code) => {
+      const n = Number(code);
+      return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : '';
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const n = parseInt(hex, 16);
+      return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : '';
+    });
+}
+
+function stripTags(value) {
+  return decodeEntities(String(value || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+
+function parseAttributes(tag) {
+  const attrs = {};
+  for (const match of String(tag || '').matchAll(/([a-zA-Z0-9_:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g)) {
+    const key = match[1].toLowerCase();
+    attrs[key] = decodeEntities(match[2] ?? match[3] ?? match[4] ?? '');
+  }
+  return attrs;
+}
+
+function analyzeHtml(html, baseUrl) {
+  const raw = String(html || '');
+  const rawBytes = Buffer.byteLength(raw, 'utf8');
+
+  const titleMatch = raw.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? stripTags(titleMatch[1]) : '';
+
+  let description = '';
+  let canonical = '';
+  let alternateMarkdown = '';
+  let describedBy = '';
+  let openApiLink = '';
+
+  for (const match of raw.matchAll(/<meta\b[^>]*>/gi)) {
+    const attrs = parseAttributes(match[0]);
+    const name = (attrs.name || attrs.property || '').toLowerCase();
+    if ((name === 'description' || name === 'og:description') && attrs.content && !description) {
+      description = attrs.content.trim();
+    }
+  }
+  for (const match of raw.matchAll(/<link\b[^>]*>/gi)) {
+    const attrs = parseAttributes(match[0]);
+    const rel = (attrs.rel || '').toLowerCase().split(/\s+/);
+    const type = (attrs.type || '').toLowerCase();
+    const href = attrs.href || '';
+    if (!href) continue;
+    let resolved = '';
+    try { resolved = new URL(href, baseUrl).href; } catch { continue; }
+    if (rel.includes('canonical') && !canonical) canonical = resolved;
+    if (rel.includes('alternate') && (type.includes('markdown') || /\.md(?:$|\?)/i.test(href)) && !alternateMarkdown) {
+      alternateMarkdown = resolved;
+    }
+    if (rel.includes('describedby') && /llms(?:-full)?\.txt/i.test(href) && !describedBy) {
+      describedBy = resolved;
+    }
+    if (/(?:openapi|swagger).*\.(?:json|ya?ml)/i.test(href) && !openApiLink) {
+      openApiLink = resolved;
+    }
+  }
+
+  let scriptBytes = 0;
+  let hydrationBytes = 0;
+  for (const match of raw.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const attrs = match[1] || '';
+    const body = match[2] || '';
+    const size = Buffer.byteLength(body, 'utf8');
+    scriptBytes += size;
+    if (/id\s*=\s*["'](?:__NEXT_DATA__|__NUXT__|__GATSBY|__INITIAL_STATE__|__ASTRO)/i.test(attrs) || /window\.__(?:NEXT_DATA__|NUXT__|INITIAL_STATE__)/i.test(body.slice(0, 200))) {
+      hydrationBytes += size;
+    }
+  }
+
+  const hasMain = /<main\b/i.test(raw) || /role\s*=\s*["']main["']/i.test(raw);
+  const hasArticle = /<article\b/i.test(raw);
+
+  const mainMatch = raw.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i) || raw.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
+  const contentScope = mainMatch ? mainMatch[1] : raw;
+
+  const cleanedForText = contentScope
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|svg|template)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<(?:nav|footer)\b[^>]*>[\s\S]*?<\/(?:nav|footer)>/gi, ' ');
+  const visibleText = stripTags(cleanedForText);
+  const textBytes = Buffer.byteLength(visibleText, 'utf8');
+
+  const fullCleaned = raw
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|svg|template)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+  const fullVisibleText = stripTags(fullCleaned);
+
+  const noscriptMatches = [...raw.matchAll(/<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi)].map(m => stripTags(m[1]));
+  const hasJsWallNoscript = noscriptMatches.some(t => /enable javascript|javascript is required|requires javascript|turn on javascript/i.test(t));
+  const hasEmptySpaMount = /<div\b[^>]*id\s*=\s*["'](?:root|app|__next|__nuxt)["'][^>]*>\s*<\/div>/i.test(raw);
+
+  const headings = [];
+  for (const match of raw.matchAll(/<h([1-6])\b([^>]*)>([\s\S]*?)<\/h\1>/gi)) {
+    const level = Number(match[1]);
+    const attrs = parseAttributes(match[2]);
+    const text = stripTags(match[3]);
+    if (!text) continue;
+    const hasInnerAnchor = /<a\b[^>]*(?:id=|href="#)/i.test(match[3]);
+    headings.push({level, id: attrs.id || '', hasAnchor: Boolean(attrs.id || hasInnerAnchor), text});
+  }
+
+  const codeBlocks = [];
+  for (const match of raw.matchAll(/<pre\b([^>]*)>([\s\S]*?)<\/pre>/gi)) {
+    const preAttrs = parseAttributes(match[1]);
+    const inner = match[2];
+    const codeMatch = inner.match(/<code\b([^>]*)>([\s\S]*?)<\/code>/i);
+    const codeAttrs = codeMatch ? parseAttributes(codeMatch[1]) : {};
+    const codeText = decodeEntities((codeMatch ? codeMatch[2] : inner).replace(/<[^>]*>/g, '')).trim();
+    if (codeText.length < 10) continue;
+    const langSource = `${preAttrs.class || ''} ${codeAttrs.class || ''} ${preAttrs['data-language'] || ''} ${codeAttrs['data-language'] || ''} ${preAttrs['data-lang'] || ''} ${codeAttrs['data-lang'] || ''}`;
+    const langMatch = langSource.match(/(?:language-|lang-)([a-z0-9_+#-]+)/i) || (preAttrs['data-language'] || codeAttrs['data-language'] || preAttrs['data-lang'] || codeAttrs['data-lang'] ? [null, preAttrs['data-language'] || codeAttrs['data-language'] || preAttrs['data-lang'] || codeAttrs['data-lang']] : null);
+    codeBlocks.push({text: codeText, language: langMatch ? String(langMatch[1]).toLowerCase() : ''});
+  }
+
+  const links = [];
+  for (const match of raw.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+    const attrs = parseAttributes(match[1]);
+    const href = (attrs.href || '').trim();
+    if (!href || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) continue;
+    const text = stripTags(match[2]);
+    let resolved = '';
+    try { resolved = new URL(href, baseUrl).href; } catch { continue; }
+    links.push({href, resolved, text});
+  }
+
+  return {
+    rawBytes,
+    textBytes,
+    visibleText,
+    fullVisibleText,
+    scriptBytes,
+    hydrationBytes,
+    title,
+    description,
+    canonical,
+    alternateMarkdown,
+    describedBy,
+    openApiLink,
+    hasMain,
+    hasArticle,
+    hasJsWallNoscript,
+    hasEmptySpaMount,
+    headings,
+    codeBlocks,
+    links,
+  };
+}
+
+function analyzeMarkdown(markdown) {
+  const text = String(markdown || '');
+  const codeBlocks = [];
+  for (const match of text.matchAll(/```([a-z0-9_+#-]*)[ \t]*\r?\n([\s\S]*?)```/gi)) {
+    const body = match[2].trim();
+    if (body.length < 10) continue;
+    codeBlocks.push({text: body, language: (match[1] || '').toLowerCase()});
+  }
+  const headings = [];
+  for (const match of text.matchAll(/^(#{1,6})\s+(.+)$/gm)) {
+    headings.push({level: match[1].length, text: match[2].trim()});
+  }
+  const links = [];
+  for (const match of text.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/[^)\s]+)\)/g)) {
+    links.push({text: match[1].trim(), href: match[2].trim()});
+  }
+  return {
+    bytes: Buffer.byteLength(text, 'utf8'),
+    codeBlocks,
+    headings,
+    links,
+  };
+}
+
+function classifyCodeCommands(codeBlocks) {
+  const installPattern = /\b(?:npm\s+(?:install|i|add)|npx\s+|pnpm\s+(?:add|install|dlx)|yarn\s+add|bun\s+(?:add|install|x)|pip3?\s+install|uv\s+(?:add|pip|run)|brew\s+install|cargo\s+add|go\s+(?:get|install)|gem\s+install|composer\s+require|docker\s+(?:run|pull)|git\s+clone)\b/i;
+  const runOrApiPattern = /\b(?:curl\s+|export\s+[A-Z0-9_]+=|Authorization:\s*Bearer|API_KEY|import\s+.+\s+from\s+|from\s+[a-z0-9_.]+\s+import\s+|require\(|fetch\(|client\.[a-z_]+\()/i;
+  let installCount = 0;
+  let usageCount = 0;
+  let taggedCount = 0;
+  for (const block of codeBlocks) {
+    if (block.language) taggedCount++;
+    if (installPattern.test(block.text)) installCount++;
+    if (runOrApiPattern.test(block.text)) usageCount++;
+  }
+  return {
+    total: codeBlocks.length,
+    installCount,
+    usageCount,
+    taggedCount,
+  };
+}
+
+function parseRobotsTxt(text, targetPath) {
+  const lines = String(text || '').split(/\r?\n/);
+  const groups = new Map();
+  let currentAgents = [];
+  const sitemaps = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/#.*$/, '').trim();
+    if (!line) {
+      currentAgents = [];
+      continue;
+    }
+    const colon = line.indexOf(':');
+    if (colon === -1) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
+    if (key === 'user-agent') {
+      const agent = value.toLowerCase();
+      currentAgents.push(agent);
+      if (!groups.has(agent)) groups.set(agent, {disallow: [], allow: []});
+    } else if (key === 'disallow' && currentAgents.length) {
+      for (const agent of currentAgents) groups.get(agent).disallow.push(value);
+    } else if (key === 'allow' && currentAgents.length) {
+      for (const agent of currentAgents) groups.get(agent).allow.push(value);
+    } else if (key === 'sitemap' && value) {
+      sitemaps.push(value);
+    }
+  }
+
+  function isPathBlocked(agentKey, pathToCheck) {
+    const rules = groups.get(agentKey);
+    if (!rules) return false;
+    let bestAllow = -1;
+    let bestDisallow = -1;
+    for (const rule of rules.allow) {
+      if (rule && pathToCheck.startsWith(rule.replace(/\*.*$/, ''))) {
+        bestAllow = Math.max(bestAllow, rule.length);
+      }
+    }
+    for (const rule of rules.disallow) {
+      if (!rule) continue;
+      const prefix = rule.replace(/\*.*$/, '');
+      if (prefix === '/' || pathToCheck.startsWith(prefix)) {
+        bestDisallow = Math.max(bestDisallow, rule.length);
+      }
+    }
+    return bestDisallow > bestAllow;
+  }
+
+  const blocksAll = isPathBlocked('*', targetPath);
+  const blockedAiAgents = aiCrawlers.filter(name => isPathBlocked(name.toLowerCase(), targetPath));
+  return {blocksAll, blockedAiAgents, sitemaps};
+}
+
+function pickQuickstartLink(links, finalUrl) {
+  const origin = new URL(finalUrl).origin;
+  const currentHref = finalUrl.replace(/#.*$/, '');
+  let best = null;
+  let bestScore = 0;
+
+  for (const link of links) {
+    let parsed;
+    try { parsed = new URL(link.resolved); } catch { continue; }
+    if (parsed.origin !== origin) continue;
+    const clean = `${parsed.origin}${parsed.pathname}`;
+    if (clean === currentHref || clean === currentHref.replace(/\/$/, '') || `${clean}/` === currentHref) continue;
+    if (/\.(?:png|jpe?g|svg|webp|pdf|zip|xml|json|css|js)$/i.test(parsed.pathname)) continue;
+    const haystack = `${link.text} ${parsed.pathname}`.toLowerCase();
+    let score = 0;
+    if (/\bquick\s*-?\s*start\b/.test(haystack)) score += 10;
+    else if (/\bget(?:ting)?\s*-?\s*started\b/.test(haystack)) score += 8;
+    else if (/\binstall(?:ation)?\b/.test(haystack)) score += 6;
+    else if (/\bsetup\b|\bfirst\s+app\b|\btutorial\b/.test(haystack)) score += 4;
+    if (score > bestScore) {
+      bestScore = score;
+      best = {url: clean, label: link.text || parsed.pathname};
+    }
+  }
+  return best;
+}
+
+function buildMarkdownCandidates(finalUrl) {
+  const url = new URL(finalUrl);
+  const path = url.pathname;
+  const candidates = [];
+  if (path.endsWith('.md')) return [url.href];
+  if (path === '/' || path === '') {
+    candidates.push(`${url.origin}/index.md`);
+  } else if (path.endsWith('/')) {
+    candidates.push(`${url.origin}${path.slice(0, -1)}.md`);
+    candidates.push(`${url.origin}${path}index.md`);
+  } else {
+    candidates.push(`${url.origin}${path}.md`);
+    candidates.push(`${url.origin}${path}/index.md`);
+  }
+  return candidates;
+}
+
+function estimateTokens(bytes) {
+  return Math.max(0, Math.round(bytes / 4));
+}
+
+function formatBytes(bytes) {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} B`;
+}
+
+export function createDocsCheckHandler({
+  env = process.env,
+  fetch: fetchImpl = globalThis.fetch,
+  lookup = host => dnsLookup(host, {all: true}),
+  now = Date.now,
+} = {}) {
+  const attempts = new Map();
+
+  async function safeFetch(urlString, {accept = '*/*', timeoutMs = defaultTimeoutMs, maxBytes = maxResponseBytes} = {}) {
+    let current = new URL(urlString);
+    for (let hop = 0; hop <= maxRedirects; hop++) {
+      if (!['http:', 'https:'].includes(current.protocol)) {
+        throw new Error('Blocked non-HTTP redirect');
+      }
+      await assertPublicHost(current, lookup);
+      const response = await fetchImpl(current.href, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          'User-Agent': userAgent,
+          Accept: accept,
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        if (!location) {
+          return {ok: false, status: response.status, url: current.href, contentType: response.headers.get('content-type') || '', text: '', bytes: 0, truncated: false};
+        }
+        current = new URL(location, current);
+        continue;
+      }
+      const contentType = response.headers.get('content-type') || '';
+      const {text, bytes, truncated} = await readBoundedText(response, maxBytes);
+      return {
+        ok: response.ok,
+        status: response.status,
+        url: current.href,
+        contentType,
+        text,
+        bytes,
+        truncated,
+      };
+    }
+    throw new Error('Too many redirects');
+  }
+
+  async function probeUrl(probed, label, urlString, options = {}) {
+    try {
+      const res = await safeFetch(urlString, {timeoutMs: probeTimeoutMs, ...options});
+      probed.push({
+        label,
+        url: res.url,
+        status: res.status,
+        contentType: res.contentType.split(';')[0].trim() || 'unknown',
+        bytes: res.bytes,
+        outcome: res.ok ? 'ok' : `HTTP ${res.status}`,
+      });
+      return res;
+    } catch (error) {
+      probed.push({
+        label,
+        url: urlString,
+        status: 0,
+        contentType: '',
+        bytes: 0,
+        outcome: error.name === 'TimeoutError' ? 'timeout' : 'unreachable',
+      });
+      return null;
+    }
+  }
+
+  return async function docsCheck(request, response) {
+    if (request.method !== 'POST') {
+      response.setHeader('Allow', 'POST');
+      return json(response, 405, {ok: false, error: 'Use POST to check a documentation URL.'});
+    }
+    if (request.headers['sec-fetch-site'] === 'cross-site') {
+      return json(response, 403, {ok: false, error: 'Run checks from this website.'});
+    }
+    if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] || '')) {
+      return json(response, 415, {ok: false, error: 'Send a JSON request with a url field.'});
+    }
+    let body;
+    try {
+      body = await readBody(request);
+    } catch (error) {
+      return json(response, error.status || 400, {ok: false, error: 'Invalid request payload.'});
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return json(response, 400, {ok: false, error: 'Send a JSON object with a url field.'});
+    }
+
+    const normalized = normalizeTargetUrl(body.url);
+    if (normalized.error) {
+      return json(response, 400, {ok: false, error: normalized.error});
+    }
+
+    const timestamp = now();
+    for (const [key, entry] of attempts) if (entry.expires <= timestamp) attempts.delete(key);
+    const address = env.VERCEL === '1'
+      ? String(request.headers['x-forwarded-for'] || request.socket?.remoteAddress || 'unknown').split(',')[0].trim()
+      : request.socket?.remoteAddress || 'unknown';
+    const rateKey = createHash('sha256').update(address).digest('hex');
+    const entry = attempts.get(rateKey) || {count: 0, expires: timestamp + windowMs};
+    if (entry.count >= maxChecksPerWindow || (!attempts.has(rateKey) && attempts.size >= 10000)) {
+      response.setHeader('Retry-After', String(Math.max(1, Math.ceil((entry.expires - timestamp) / 1000))));
+      return json(response, 429, {ok: false, error: 'Rate limit reached. Try again in a few minutes.'});
+    }
+    entry.count++;
+    attempts.set(rateKey, entry);
+
+    const probed = [];
+    let mainRes;
+    try {
+      mainRes = await safeFetch(normalized.url.href, {
+        accept: 'text/html,application/xhtml+xml,text/markdown;q=0.9,*/*;q=0.5',
+        timeoutMs: defaultTimeoutMs,
+      });
+      probed.push({
+        label: 'Submitted page',
+        url: mainRes.url,
+        status: mainRes.status,
+        contentType: mainRes.contentType.split(';')[0].trim() || 'unknown',
+        bytes: mainRes.bytes,
+        outcome: mainRes.ok ? 'ok' : `HTTP ${mainRes.status}`,
+      });
+    } catch (error) {
+      const msg = error.message && /Blocked/.test(error.message)
+        ? 'That address resolves to a private or local network and cannot be checked.'
+        : error.name === 'TimeoutError'
+          ? 'The docs site timed out before responding.'
+          : 'Could not reach that URL. Check that it is public and spelled correctly.';
+      return json(response, 422, {ok: false, error: msg});
+    }
+
+    const finalUrl = mainRes.url;
+    const finalParsed = new URL(finalUrl);
+    const origin = finalParsed.origin;
+    const pathSegments = finalParsed.pathname.split('/').filter(Boolean);
+    const subpathRoot = pathSegments.length ? `${origin}/${pathSegments[0]}` : null;
+
+    const blocked = isBotChallenge(mainRes.status, mainRes.text);
+    const mainIsMarkdown = mainRes.ok && !isHtmlDocument(mainRes.text, mainRes.contentType) && (isMarkdownContentType(mainRes.contentType) || finalParsed.pathname.endsWith('.md'));
+    const htmlInfo = mainIsMarkdown ? null : analyzeHtml(mainRes.text, finalUrl);
+    const mainMdInfo = mainIsMarkdown ? analyzeMarkdown(mainRes.text) : null;
+
+    // Parallel probes for discovery, markdown, sitemap, and agent extras
+    const mdCandidates = buildMarkdownCandidates(finalUrl);
+    const [
+      llmsRootRes,
+      llmsSubRes,
+      llmsFullRes,
+      robotsRes,
+      sitemapRes,
+      acceptMdRes,
+      mdDotRes,
+      mdAltRes,
+      openApiJsonRes,
+      openApiYamlRes,
+      mcpWellKnownRes,
+      agentsMdRes,
+    ] = await Promise.all([
+      probeUrl(probed, 'llms.txt', `${origin}/llms.txt`, {accept: 'text/plain,text/markdown,*/*;q=0.5', maxBytes: 512 * 1024}),
+      subpathRoot ? probeUrl(probed, `${pathSegments[0]}/llms.txt`, `${subpathRoot}/llms.txt`, {accept: 'text/plain,text/markdown,*/*;q=0.5', maxBytes: 512 * 1024}) : Promise.resolve(null),
+      probeUrl(probed, 'llms-full.txt', `${origin}/llms-full.txt`, {accept: 'text/plain,text/markdown,*/*;q=0.5', maxBytes: 512 * 1024}),
+      probeUrl(probed, 'robots.txt', `${origin}/robots.txt`, {accept: 'text/plain,*/*;q=0.5', maxBytes: 128 * 1024}),
+      probeUrl(probed, 'sitemap.xml', `${origin}/sitemap.xml`, {accept: 'application/xml,text/xml,*/*;q=0.5', maxBytes: 256 * 1024}),
+      mainIsMarkdown ? Promise.resolve(mainRes) : probeUrl(probed, 'Accept: text/markdown', finalUrl, {accept: 'text/markdown, text/plain;q=0.8', maxBytes: 512 * 1024}),
+      mainIsMarkdown ? Promise.resolve(null) : probeUrl(probed, 'Markdown URL (.md)', mdCandidates[0], {accept: 'text/markdown,text/plain,*/*;q=0.5', maxBytes: 512 * 1024}),
+      htmlInfo?.alternateMarkdown ? probeUrl(probed, 'Alternate Markdown link', htmlInfo.alternateMarkdown, {accept: 'text/markdown,text/plain,*/*;q=0.5', maxBytes: 512 * 1024}) : Promise.resolve(null),
+      probeUrl(probed, 'openapi.json', `${origin}/openapi.json`, {accept: 'application/json,*/*;q=0.5', maxBytes: 256 * 1024}),
+      probeUrl(probed, 'openapi.yaml', `${origin}/openapi.yaml`, {accept: 'application/yaml,text/yaml,text/plain,*/*;q=0.5', maxBytes: 256 * 1024}),
+      probeUrl(probed, '.well-known/mcp.json', `${origin}/.well-known/mcp.json`, {accept: 'application/json,*/*;q=0.5', maxBytes: 128 * 1024}),
+      probeUrl(probed, 'AGENTS.md', `${origin}/AGENTS.md`, {accept: 'text/markdown,text/plain,*/*;q=0.5', maxBytes: 256 * 1024}),
+    ]);
+
+    // Determine best markdown source
+    const validMdResponse = [
+      mainIsMarkdown ? {via: 'direct URL', res: mainRes} : null,
+      mdAltRes && mdAltRes.ok && !isHtmlDocument(mdAltRes.text, mdAltRes.contentType) && mdAltRes.text.trim().length > 80 ? {via: 'alternate link', res: mdAltRes} : null,
+      acceptMdRes && acceptMdRes.ok && !isHtmlDocument(acceptMdRes.text, acceptMdRes.contentType) && (isMarkdownContentType(acceptMdRes.contentType) || /^#\s+/m.test(acceptMdRes.text)) && acceptMdRes.text.trim().length > 80 ? {via: 'Accept: text/markdown', res: acceptMdRes} : null,
+      mdDotRes && mdDotRes.ok && !isHtmlDocument(mdDotRes.text, mdDotRes.contentType) && mdDotRes.text.trim().length > 80 ? {via: '.md URL', res: mdDotRes} : null,
+    ].find(Boolean) || null;
+
+    const mdAnalysis = validMdResponse ? analyzeMarkdown(validMdResponse.res.text) : mainMdInfo;
+
+    // Optional 1-hop Quickstart discovery if the entry page has no code blocks
+    let pageCodeBlocks = mdAnalysis?.codeBlocks.length ? mdAnalysis.codeBlocks : (htmlInfo?.codeBlocks || []);
+    let quickstartHop = null;
+    if (pageCodeBlocks.length === 0 && htmlInfo && htmlInfo.links.length > 0 && !blocked) {
+      const candidate = pickQuickstartLink(htmlInfo.links, finalUrl);
+      if (candidate) {
+        const qsRes = await probeUrl(probed, `Quickstart (${candidate.label.slice(0, 32)})`, candidate.url, {
+          accept: 'text/html,text/markdown;q=0.9,*/*;q=0.5',
+          maxBytes: 512 * 1024,
+        });
+        if (qsRes && qsRes.ok) {
+          const qsBlocks = isHtmlDocument(qsRes.text, qsRes.contentType)
+            ? analyzeHtml(qsRes.text, qsRes.url).codeBlocks
+            : analyzeMarkdown(qsRes.text).codeBlocks;
+          if (qsBlocks.length > 0) {
+            pageCodeBlocks = qsBlocks;
+            quickstartHop = {url: qsRes.url, label: candidate.label};
+          }
+        }
+      }
+    }
+
+    // --- Category 1: Discovery & Agent Index (25 pts) ---
+    const llmsCandidate = [llmsRootRes, llmsSubRes].find(r => r && r.ok && !isHtmlDocument(r.text, r.contentType) && r.text.trim().length > 40) || null;
+    const llmsSoft404 = !llmsCandidate && [llmsRootRes, llmsSubRes].find(r => r && r.ok && isHtmlDocument(r.text, r.contentType));
+    const llmsInfo = llmsCandidate ? analyzeMarkdown(llmsCandidate.text) : null;
+    const llmsHasH1 = Boolean(llmsInfo && llmsInfo.headings.some(h => h.level === 1));
+    const llmsLinkCount = llmsInfo ? llmsInfo.links.length : 0;
+
+    let llmsCheck;
+    if (llmsCandidate && llmsHasH1 && llmsLinkCount >= 5) {
+      llmsCheck = {
+        id: 'llms-txt',
+        title: 'llms.txt index',
+        status: 'pass',
+        points: 14,
+        maxPoints: 14,
+        evidence: `Valid ${new URL(llmsCandidate.url).pathname} (${formatBytes(llmsCandidate.bytes)}, ${llmsLinkCount} linked pages).`,
+        why: 'Gives coding agents a fast map of your docs without crawling navigation chrome.',
+      };
+    } else if (llmsCandidate) {
+      llmsCheck = {
+        id: 'llms-txt',
+        title: 'llms.txt index',
+        status: 'warn',
+        points: 8,
+        maxPoints: 14,
+        evidence: `Found ${new URL(llmsCandidate.url).pathname} (${formatBytes(llmsCandidate.bytes)}), but ${!llmsHasH1 ? 'missing an H1 title' : `only ${llmsLinkCount} markdown links`}.`,
+        why: 'Agents rely on an H1 summary and structured markdown links to pick the right page.',
+      };
+    } else if (llmsSoft404) {
+      llmsCheck = {
+        id: 'llms-txt',
+        title: 'llms.txt index',
+        status: 'fail',
+        points: 0,
+        maxPoints: 14,
+        evidence: `${new URL(llmsSoft404.url).pathname} returned HTTP 200 with HTML instead of plain text (soft 404).`,
+        why: 'Soft-404 HTML traps agents into stuffing an error page or app shell into context.',
+      };
+    } else {
+      llmsCheck = {
+        id: 'llms-txt',
+        title: 'llms.txt index',
+        status: 'fail',
+        points: 0,
+        maxPoints: 14,
+        evidence: `No /llms.txt found (HTTP ${llmsRootRes?.status || 'unreachable'}).`,
+        why: 'Without /llms.txt, Cursor and Claude Code have to guess URLs or search the web.',
+      };
+    }
+
+    const llmsFullValid = Boolean(llmsFullRes && llmsFullRes.ok && !isHtmlDocument(llmsFullRes.text, llmsFullRes.contentType) && llmsFullRes.text.trim().length > 500);
+    const llmsFullCheck = llmsFullValid
+      ? {
+          id: 'llms-full',
+          title: 'llms-full.txt bundle',
+          status: 'pass',
+          points: 5,
+          maxPoints: 5,
+          evidence: `Found /llms-full.txt (${formatBytes(llmsFullRes.bytes)}, ~${estimateTokens(llmsFullRes.bytes).toLocaleString()} tokens).`,
+          why: 'Lets agents load the entire docs corpus in one fetch when context allows.',
+        }
+      : {
+          id: 'llms-full',
+          title: 'llms-full.txt bundle',
+          status: 'warn',
+          points: 0,
+          maxPoints: 5,
+          evidence: llmsFullRes && llmsFullRes.ok && isHtmlDocument(llmsFullRes.text, llmsFullRes.contentType)
+            ? '/llms-full.txt returned HTML (soft 404).'
+            : 'No /llms-full.txt found.',
+          why: 'Optional if per-page Markdown exists, but valuable for small-to-medium doc sets.',
+        };
+
+    const robotsValid = Boolean(robotsRes && robotsRes.ok && !isHtmlDocument(robotsRes.text, robotsRes.contentType));
+    const robotsParsed = robotsValid ? parseRobotsTxt(robotsRes.text, finalParsed.pathname) : null;
+    let robotsCheck;
+    if (robotsParsed?.blocksAll) {
+      robotsCheck = {
+        id: 'robots-crawlers',
+        title: 'Crawler access (robots.txt)',
+        status: 'fail',
+        points: 0,
+        maxPoints: 6,
+        evidence: `robots.txt disallows ${finalParsed.pathname} for User-agent: *.`,
+        why: 'Blocking crawlers stops documentation indexers and agent retrieval pipelines.',
+      };
+    } else if (robotsParsed?.blockedAiAgents.length) {
+      robotsCheck = {
+        id: 'robots-crawlers',
+        title: 'Crawler access (robots.txt)',
+        status: 'warn',
+        points: 2,
+        maxPoints: 6,
+        evidence: `robots.txt blocks ${robotsParsed.blockedAiAgents.join(', ')} on ${finalParsed.pathname}.`,
+        why: 'Blocking AI doc crawlers reduces how well coding assistants know your latest APIs.',
+      };
+    } else if (robotsValid) {
+      robotsCheck = {
+        id: 'robots-crawlers',
+        title: 'Crawler access (robots.txt)',
+        status: 'pass',
+        points: 6,
+        maxPoints: 6,
+        evidence: `robots.txt allows doc crawlers${robotsParsed.sitemaps.length ? ` and lists ${robotsParsed.sitemaps.length} sitemap(s)` : ''}.`,
+        why: 'Explicitly open robots.txt lets search and agent indexers fetch docs cleanly.',
+      };
+    } else {
+      robotsCheck = {
+        id: 'robots-crawlers',
+        title: 'Crawler access (robots.txt)',
+        status: 'warn',
+        points: 4,
+        maxPoints: 6,
+        evidence: 'No /robots.txt found (crawlers allowed by default, no sitemap pointer).',
+        why: 'Adding robots.txt with a Sitemap line helps doc crawlers discover every route.',
+      };
+    }
+
+    // --- Category 2: Clean Markdown & Low-Noise HTML (25 pts) ---
+    let markdownCheck;
+    if (validMdResponse) {
+      markdownCheck = {
+        id: 'markdown-version',
+        title: 'Clean Markdown per page',
+        status: 'pass',
+        points: 12,
+        maxPoints: 12,
+        evidence: `Served clean Markdown via ${validMdResponse.via} (${formatBytes(validMdResponse.res.bytes)}, ~${estimateTokens(validMdResponse.res.bytes).toLocaleString()} tokens).`,
+        why: 'Clean Markdown cuts token waste and eliminates sidebar/nav hallucinations.',
+      };
+    } else {
+      const mdSoft404 = mdDotRes && mdDotRes.ok && isHtmlDocument(mdDotRes.text, mdDotRes.contentType);
+      markdownCheck = {
+        id: 'markdown-version',
+        title: 'Clean Markdown per page',
+        status: 'fail',
+        points: 0,
+        maxPoints: 12,
+        evidence: mdSoft404
+          ? `${new URL(mdDotRes.url).pathname} returned HTML instead of Markdown; Accept: text/markdown also returned HTML.`
+          : 'No Markdown via Accept: text/markdown, <link rel="alternate" type="text/markdown">, or .md URL.',
+        why: 'Coding agents waste thousands of tokens scraping raw HTML when Markdown is missing.',
+      };
+    }
+
+    const rawBytes = mainRes.bytes;
+    const textBytes = mainIsMarkdown ? mainRes.bytes : (htmlInfo?.textBytes || 0);
+    const signalRatio = rawBytes > 0 ? textBytes / rawBytes : 0;
+    const rawTokens = estimateTokens(rawBytes);
+    const cleanTokens = estimateTokens(textBytes);
+
+    let ssrCheck;
+    if (blocked) {
+      ssrCheck = {
+        id: 'ssr-content',
+        title: 'Server-rendered content (no JS/WAF wall)',
+        status: 'fail',
+        points: 0,
+        maxPoints: 7,
+        evidence: `Request returned HTTP ${mainRes.status} or a bot/WAF challenge page.`,
+        why: 'If a plain HTTP GET is blocked, coding agents cannot read your docs at all.',
+      };
+    } else if (mainIsMarkdown || textBytes >= 600) {
+      ssrCheck = {
+        id: 'ssr-content',
+        title: 'Server-rendered content (no JS/WAF wall)',
+        status: 'pass',
+        points: 7,
+        maxPoints: 7,
+        evidence: `Readable without JavaScript (${formatBytes(textBytes)} of main text, ~${cleanTokens.toLocaleString()} tokens).`,
+        why: 'Most agent fetchers do not execute client-side JavaScript.',
+      };
+    } else if (textBytes >= 250 && !htmlInfo?.hasEmptySpaMount) {
+      ssrCheck = {
+        id: 'ssr-content',
+        title: 'Server-rendered content (no JS/WAF wall)',
+        status: 'warn',
+        points: 4,
+        maxPoints: 7,
+        evidence: `Only ${formatBytes(textBytes)} of main text in initial HTML.`,
+        why: 'Thin initial HTML may mean docs content loads lazily after JS hydration.',
+      };
+    } else {
+      ssrCheck = {
+        id: 'ssr-content',
+        title: 'Server-rendered content (no JS/WAF wall)',
+        status: 'fail',
+        points: 0,
+        maxPoints: 7,
+        evidence: `Only ${formatBytes(textBytes)} of readable text in initial HTML${htmlInfo?.hasJsWallNoscript ? ' and a <noscript> JS requirement warning' : ''}${htmlInfo?.hasEmptySpaMount ? ' with an empty SPA root' : ''}.`,
+        why: 'Client-side-only rendering makes your docs invisible to standard agent fetchers.',
+      };
+    }
+
+    let noiseCheck;
+    if (mainIsMarkdown) {
+      noiseCheck = {
+        id: 'signal-noise',
+        title: 'Low-noise markup & token efficiency',
+        status: 'pass',
+        points: 6,
+        maxPoints: 6,
+        evidence: `Direct Markdown response (~${cleanTokens.toLocaleString()} tokens, minimal overhead).`,
+        why: 'Low overhead preserves agent context for actual code and reasoning.',
+      };
+    } else if (blocked) {
+      noiseCheck = {
+        id: 'signal-noise',
+        title: 'Low-noise markup & token efficiency',
+        status: 'fail',
+        points: 0,
+        maxPoints: 6,
+        evidence: 'Could not measure signal-to-noise because the page was blocked.',
+        why: 'Blocked responses return challenge HTML instead of docs.',
+      };
+    } else {
+      const pct = Math.round(signalRatio * 100);
+      const scriptPct = rawBytes > 0 ? Math.round(((htmlInfo?.scriptBytes || 0) / rawBytes) * 100) : 0;
+      const hydrationNote = htmlInfo?.hydrationBytes > 30000 ? ` (${formatBytes(htmlInfo.hydrationBytes)} hydration JSON)` : '';
+      if (signalRatio >= 0.12 && scriptPct < 55) {
+        noiseCheck = {
+          id: 'signal-noise',
+          title: 'Low-noise markup & token efficiency',
+          status: 'pass',
+          points: 6,
+          maxPoints: 6,
+          evidence: `${pct}% readable text (${formatBytes(textBytes)} text vs ${formatBytes(rawBytes)} raw HTML; ~${cleanTokens.toLocaleString()} vs ~${rawTokens.toLocaleString()} tokens).`,
+          why: 'Clean HTML keeps token consumption predictable even when Markdown is not fetched.',
+        };
+      } else if (signalRatio >= 0.05) {
+        noiseCheck = {
+          id: 'signal-noise',
+          title: 'Low-noise markup & token efficiency',
+          status: 'warn',
+          points: 3,
+          maxPoints: 6,
+          evidence: `Only ${pct}% readable text (${formatBytes(rawBytes)} raw HTML, ${scriptPct}% scripts${hydrationNote}); ~${rawTokens.toLocaleString()} raw tokens for ~${cleanTokens.toLocaleString()} text tokens.`,
+          why: 'Heavy JS bundles and hydration blobs burn context window on every page fetch.',
+        };
+      } else {
+        noiseCheck = {
+          id: 'signal-noise',
+          title: 'Low-noise markup & token efficiency',
+          status: 'fail',
+          points: 0,
+          maxPoints: 6,
+          evidence: `Only ${pct}% readable text (${formatBytes(rawBytes)} raw HTML, ${scriptPct}% scripts${hydrationNote}). Over 95% of the payload is non-doc overhead.`,
+          why: 'Extreme HTML/script bloat causes agents to truncate or miss the actual instructions.',
+        };
+      }
+    }
+
+    // --- Category 3: Copy-Paste Quickstart & Code Clarity (20 pts) ---
+    const codeStats = classifyCodeCommands(pageCodeBlocks);
+    let codeExamplesCheck;
+    if (codeStats.total >= 2 && !quickstartHop) {
+      codeExamplesCheck = {
+        id: 'code-examples',
+        title: 'Copy-paste code blocks',
+        status: 'pass',
+        points: 8,
+        maxPoints: 8,
+        evidence: `Found ${codeStats.total} code blocks directly on the page.`,
+        why: 'Agents produce far fewer hallucinations when concrete code snippets are in front of them.',
+      };
+    } else if (codeStats.total >= 2 && quickstartHop) {
+      codeExamplesCheck = {
+        id: 'code-examples',
+        title: 'Copy-paste code blocks',
+        status: 'warn',
+        points: 6,
+        maxPoints: 8,
+        evidence: `0 code blocks on the entry page, but found ${codeStats.total} on linked quickstart (${new URL(quickstartHop.url).pathname}).`,
+        why: 'Putting at least one minimal install/call snippet on the landing page saves agents an extra hop.',
+      };
+    } else if (codeStats.total === 1) {
+      codeExamplesCheck = {
+        id: 'code-examples',
+        title: 'Copy-paste code blocks',
+        status: 'warn',
+        points: 4,
+        maxPoints: 8,
+        evidence: 'Only 1 code block found.',
+        why: 'A single snippet rarely covers both installation/auth and a first working call.',
+      };
+    } else {
+      codeExamplesCheck = {
+        id: 'code-examples',
+        title: 'Copy-paste code blocks',
+        status: 'fail',
+        points: 0,
+        maxPoints: 8,
+        evidence: 'No <pre><code> blocks found on this page or a linked quickstart.',
+        why: 'Prose-only docs force coding agents to guess imports, flags, and payload shapes.',
+      };
+    }
+
+    let commandsCheck;
+    if (codeStats.installCount > 0 && codeStats.usageCount > 0) {
+      commandsCheck = {
+        id: 'copy-paste-commands',
+        title: 'Install & runnable call path',
+        status: 'pass',
+        points: 7,
+        maxPoints: 7,
+        evidence: `Detected both setup/install commands (${codeStats.installCount}) and usage/API calls (${codeStats.usageCount}).`,
+        why: 'An end-to-end install + first call lets agents bootstrap a working integration on the first try.',
+      };
+    } else if (codeStats.installCount > 0 || codeStats.usageCount > 0) {
+      commandsCheck = {
+        id: 'copy-paste-commands',
+        title: 'Install & runnable call path',
+        status: 'warn',
+        points: 4,
+        maxPoints: 7,
+        evidence: codeStats.installCount > 0
+          ? 'Found install commands, but no runnable API/SDK usage snippet.'
+          : 'Found usage snippets, but no install or setup command.',
+        why: 'Missing either install or auth/usage causes agents to guess package names or env vars.',
+      };
+    } else {
+      commandsCheck = {
+        id: 'copy-paste-commands',
+        title: 'Install & runnable call path',
+        status: 'fail',
+        points: 0,
+        maxPoints: 7,
+        evidence: 'No install commands (npm, pip, curl, etc.) or runnable API/SDK calls detected.',
+        why: 'Coding agents need exact package names, env vars, and a minimal working call.',
+      };
+    }
+
+    const langRatio = codeStats.total > 0 ? codeStats.taggedCount / codeStats.total : 0;
+    let langCheck;
+    if (codeStats.total > 0 && langRatio >= 0.7) {
+      langCheck = {
+        id: 'language-tags',
+        title: 'Code block language hints',
+        status: 'pass',
+        points: 5,
+        maxPoints: 5,
+        evidence: `${codeStats.taggedCount} of ${codeStats.total} code blocks declare a language.`,
+        why: 'Explicit language tags stop agents from mixing up shell commands, JSON, and SDK code.',
+      };
+    } else if (codeStats.taggedCount > 0) {
+      langCheck = {
+        id: 'language-tags',
+        title: 'Code block language hints',
+        status: 'warn',
+        points: 3,
+        maxPoints: 5,
+        evidence: `Only ${codeStats.taggedCount} of ${codeStats.total} code blocks declare a language.`,
+        why: 'Tagging every code fence with bash, ts, python, or json improves extraction accuracy.',
+      };
+    } else {
+      langCheck = {
+        id: 'language-tags',
+        title: 'Code block language hints',
+        status: 'fail',
+        points: 0,
+        maxPoints: 5,
+        evidence: codeStats.total > 0
+          ? `0 of ${codeStats.total} code blocks have a language class or fence tag.`
+          : 'No code blocks to inspect for language hints.',
+        why: 'Untagged blocks make it harder to separate terminal commands from source files.',
+      };
+    }
+
+    // --- Category 4: Page Structure & Stable URLs (15 pts) ---
+    const headings = mainIsMarkdown ? (mainMdInfo?.headings || []) : (htmlInfo?.headings || []);
+    const h1Count = headings.filter(h => h.level === 1).length;
+    const subHeadings = headings.filter(h => h.level === 2 || h.level === 3);
+
+    let landmarksCheck;
+    if (mainIsMarkdown && h1Count === 1 && subHeadings.length >= 2) {
+      landmarksCheck = {
+        id: 'semantic-landmarks',
+        title: 'Semantic structure & heading hierarchy',
+        status: 'pass',
+        points: 5,
+        maxPoints: 5,
+        evidence: `Clean Markdown with 1 H1 and ${subHeadings.length} H2/H3 sections.`,
+        why: 'Predictable headings let agents chunk and navigate long guides reliably.',
+      };
+    } else if (htmlInfo && (htmlInfo.hasMain || htmlInfo.hasArticle) && h1Count === 1 && subHeadings.length >= 2) {
+      landmarksCheck = {
+        id: 'semantic-landmarks',
+        title: 'Semantic structure & heading hierarchy',
+        status: 'pass',
+        points: 5,
+        maxPoints: 5,
+        evidence: `Uses ${htmlInfo.hasMain ? '<main>' : '<article>'}, 1 H1, and ${subHeadings.length} H2/H3 sections.`,
+        why: 'Semantic landmarks let HTML-to-Markdown converters isolate docs from nav chrome.',
+      };
+    } else if (h1Count >= 1 || subHeadings.length >= 1) {
+      const missing = [];
+      if (htmlInfo && !htmlInfo.hasMain && !htmlInfo.hasArticle) missing.push('no <main>/<article> landmark');
+      if (h1Count !== 1) missing.push(`${h1Count} H1 headings`);
+      if (subHeadings.length < 2) missing.push(`only ${subHeadings.length} H2/H3 headings`);
+      landmarksCheck = {
+        id: 'semantic-landmarks',
+        title: 'Semantic structure & heading hierarchy',
+        status: 'warn',
+        points: 3,
+        maxPoints: 5,
+        evidence: `Partial structure: ${missing.join(', ')}.`,
+        why: 'Clear landmarks and a single H1 keep extractors from pulling in sidebars.',
+      };
+    } else {
+      landmarksCheck = {
+        id: 'semantic-landmarks',
+        title: 'Semantic structure & heading hierarchy',
+        status: 'fail',
+        points: 0,
+        maxPoints: 5,
+        evidence: 'No H1 or section headings found in initial document.',
+        why: 'Flat or empty markup gives agents no way to locate specific subsections.',
+      };
+    }
+
+    const anchoredSubHeadings = mainIsMarkdown ? subHeadings.length : subHeadings.filter(h => h.hasAnchor).length;
+    const anchorRatio = subHeadings.length > 0 ? anchoredSubHeadings / subHeadings.length : 0;
+    let anchorsCheck;
+    if (subHeadings.length >= 2 && anchorRatio >= 0.6) {
+      anchorsCheck = {
+        id: 'section-anchors',
+        title: 'Deep-linkable section anchors',
+        status: 'pass',
+        points: 5,
+        maxPoints: 5,
+        evidence: `${anchoredSubHeadings} of ${subHeadings.length} H2/H3 headings have stable #id anchors.`,
+        why: 'Stable heading IDs let agents cite and return to exact sections.',
+      };
+    } else if (anchoredSubHeadings > 0) {
+      anchorsCheck = {
+        id: 'section-anchors',
+        title: 'Deep-linkable section anchors',
+        status: 'warn',
+        points: 3,
+        maxPoints: 5,
+        evidence: `Only ${anchoredSubHeadings} of ${subHeadings.length} H2/H3 headings have #id anchors.`,
+        why: 'Adding id attributes to every H2/H3 makes deep links reliable across edits.',
+      };
+    } else {
+      anchorsCheck = {
+        id: 'section-anchors',
+        title: 'Deep-linkable section anchors',
+        status: 'fail',
+        points: 0,
+        maxPoints: 5,
+        evidence: subHeadings.length > 0
+          ? `0 of ${subHeadings.length} H2/H3 headings have id attributes.`
+          : 'No subheadings with anchors found.',
+        why: 'Without heading IDs, agents cannot link users or follow-up steps to a specific section.',
+      };
+    }
+
+    const hasHashRoute = /^#\//.test(finalParsed.hash);
+    const hasSitemap = Boolean(sitemapRes && sitemapRes.ok && /<urlset|<sitemapindex/i.test(sitemapRes.text));
+    const hasCanonical = Boolean(htmlInfo?.canonical);
+    const hasTitleAndDesc = Boolean(htmlInfo?.title && htmlInfo?.description);
+    let urlsCheck;
+    if (!hasHashRoute && (mainIsMarkdown || (hasCanonical && hasTitleAndDesc)) && hasSitemap) {
+      urlsCheck = {
+        id: 'stable-urls',
+        title: 'Stable URLs, canonical & sitemap',
+        status: 'pass',
+        points: 5,
+        maxPoints: 5,
+        evidence: 'Clean path URL, canonical tag, page metadata, and valid /sitemap.xml.',
+        why: 'Stable URLs and sitemaps prevent broken citations and duplicate-page confusion.',
+      };
+    } else if (!hasHashRoute && (hasSitemap || hasCanonical || hasTitleAndDesc)) {
+      const missing = [];
+      if (!mainIsMarkdown && !hasCanonical) missing.push('canonical link');
+      if (!mainIsMarkdown && !hasTitleAndDesc) missing.push('title/meta description');
+      if (!hasSitemap) missing.push('/sitemap.xml');
+      urlsCheck = {
+        id: 'stable-urls',
+        title: 'Stable URLs, canonical & sitemap',
+        status: 'warn',
+        points: 3,
+        maxPoints: 5,
+        evidence: `Clean URL path, but missing ${missing.join(', ')}.`,
+        why: 'Canonical links and a sitemap help agents and crawlers resolve the authoritative page.',
+      };
+    } else {
+      urlsCheck = {
+        id: 'stable-urls',
+        title: 'Stable URLs, canonical & sitemap',
+        status: 'fail',
+        points: 0,
+        maxPoints: 5,
+        evidence: hasHashRoute
+          ? 'URL relies on hash routing (#/...), which HTTP fetchers cannot address directly.'
+          : 'Missing canonical URL, page metadata, and /sitemap.xml.',
+        why: 'Fragile URLs break agent citations and prevent automated indexing.',
+      };
+    }
+
+    // --- Category 5: Agent Extras (15 pts) ---
+    const combinedCorpus = `${htmlInfo?.fullVisibleText || mainRes.text || ''}\n${llmsCandidate?.text || ''}`;
+    const allLinks = [
+      ...(htmlInfo?.links || []).map(l => l.resolved),
+      ...(llmsInfo?.links || []).map(l => l.href),
+    ];
+
+    const liveOpenApi = [openApiJsonRes, openApiYamlRes].find(
+      r => r && r.ok && !isHtmlDocument(r.text, r.contentType) && /["']?(?:openapi|swagger)["']?\s*:/i.test(r.text.slice(0, 2000)),
+    );
+    const mentionsOpenApi = Boolean(
+      htmlInfo?.openApiLink ||
+      allLinks.some(u => /(?:openapi|swagger)\.(?:json|ya?ml)/i.test(u)) ||
+      /\b(?:openapi|swagger)\s+(?:spec|schema|definition|json|yaml)\b/i.test(combinedCorpus),
+    );
+    let openApiCheck;
+    if (liveOpenApi) {
+      openApiCheck = {
+        id: 'openapi-spec',
+        title: 'OpenAPI / machine-readable spec',
+        status: 'pass',
+        points: 5,
+        maxPoints: 5,
+        evidence: `Verified machine-readable spec at ${new URL(liveOpenApi.url).pathname} (${formatBytes(liveOpenApi.bytes)}).`,
+        why: 'Agents can generate exact typed requests and schemas straight from OpenAPI.',
+      };
+    } else if (mentionsOpenApi) {
+      openApiCheck = {
+        id: 'openapi-spec',
+        title: 'OpenAPI / machine-readable spec',
+        status: 'warn',
+        points: 3,
+        maxPoints: 5,
+        evidence: 'OpenAPI/Swagger spec is referenced in the docs, though not at /openapi.json or /openapi.yaml.',
+        why: 'Exposing the spec at a predictable URL (and linking it in llms.txt) makes it auto-discoverable.',
+      };
+    } else {
+      openApiCheck = {
+        id: 'openapi-spec',
+        title: 'OpenAPI / machine-readable spec',
+        status: 'fail',
+        points: 0,
+        maxPoints: 5,
+        evidence: 'No /openapi.json, /openapi.yaml, or OpenAPI spec link found.',
+        why: 'If you offer an API, a machine-readable spec eliminates parameter and auth guesswork.',
+      };
+    }
+
+    const liveMcp = Boolean(mcpWellKnownRes && mcpWellKnownRes.ok && !isHtmlDocument(mcpWellKnownRes.text, mcpWellKnownRes.contentType) && mcpWellKnownRes.text.trim().startsWith('{'));
+    const mentionsMcp = /\b(?:model context protocol|mcp server|docs mcp|mcp endpoint)\b/i.test(combinedCorpus) || allLinks.some(u => /\/mcp(?:\/|$|\.)/i.test(u));
+    let mcpCheck;
+    if (liveMcp || mentionsMcp) {
+      mcpCheck = {
+        id: 'mcp-support',
+        title: 'MCP server or docs endpoint',
+        status: 'pass',
+        points: 5,
+        maxPoints: 5,
+        evidence: liveMcp
+          ? 'Found /.well-known/mcp.json metadata.'
+          : 'Docs reference an MCP server or docs MCP integration.',
+        why: 'An MCP server lets Cursor and Claude Code search and query your docs live.',
+      };
+    } else {
+      mcpCheck = {
+        id: 'mcp-support',
+        title: 'MCP server or docs endpoint',
+        status: 'fail',
+        points: 0,
+        maxPoints: 5,
+        evidence: 'No /.well-known/mcp.json or MCP server documentation found.',
+        why: 'Publishing a read-only docs MCP server gives coding agents direct search without scraping.',
+      };
+    }
+
+    const liveAgentsMd = Boolean(agentsMdRes && agentsMdRes.ok && !isHtmlDocument(agentsMdRes.text, agentsMdRes.contentType) && agentsMdRes.text.trim().length > 40);
+    const mentionsAgentFiles = /\b(?:AGENTS\.md|CLAUDE\.md|SKILL\.md|\.cursorrules|cursor rules)\b/i.test(combinedCorpus);
+    const githubLink = allLinks.find(u => /^https?:\/\/github\.com\/[^/\s]+\/[^/\s#?]+/i.test(u)) || '';
+    let extrasCheck;
+    if (liveAgentsMd || (mentionsAgentFiles && githubLink)) {
+      extrasCheck = {
+        id: 'agent-files-repo',
+        title: 'AGENTS.md / agent rules & public repo',
+        status: 'pass',
+        points: 5,
+        maxPoints: 5,
+        evidence: liveAgentsMd
+          ? `Found /AGENTS.md (${formatBytes(agentsMdRes.bytes)})${githubLink ? ' plus a public GitHub link' : ''}.`
+          : 'References agent instruction files (AGENTS.md / CLAUDE.md / skills) and links a public GitHub repo.',
+        why: 'Agent rule files encode gotchas and conventions that prose docs rarely spell out.',
+      };
+    } else if (mentionsAgentFiles || githubLink) {
+      extrasCheck = {
+        id: 'agent-files-repo',
+        title: 'AGENTS.md / agent rules & public repo',
+        status: 'warn',
+        points: 3,
+        maxPoints: 5,
+        evidence: githubLink
+          ? `Links to a public GitHub repo (${githubLink.replace(/^https?:\/\//, '').slice(0, 60)}), but no AGENTS.md or agent rules found.`
+          : 'Mentions agent rules, but no /AGENTS.md or public GitHub repo link found.',
+        why: 'Pairing a public repo with an AGENTS.md or skill file helps coding agents avoid common pitfalls.',
+      };
+    } else {
+      extrasCheck = {
+        id: 'agent-files-repo',
+        title: 'AGENTS.md / agent rules & public repo',
+        status: 'fail',
+        points: 0,
+        maxPoints: 5,
+        evidence: 'No /AGENTS.md, agent rules mention, or public GitHub repository link found.',
+        why: 'Give agents a place to check source examples and copy-paste project rules.',
+      };
+    }
+
+    const categories = [
+      {
+        id: 'discovery',
+        title: 'Discovery & agent index',
+        maxScore: 25,
+        checks: [llmsCheck, llmsFullCheck, robotsCheck],
+      },
+      {
+        id: 'markdown',
+        title: 'Clean Markdown & HTML noise',
+        maxScore: 25,
+        checks: [markdownCheck, ssrCheck, noiseCheck],
+      },
+      {
+        id: 'quickstart',
+        title: 'Copy-paste quickstart & code',
+        maxScore: 20,
+        checks: [codeExamplesCheck, commandsCheck, langCheck],
+      },
+      {
+        id: 'structure',
+        title: 'Page structure & stable URLs',
+        maxScore: 15,
+        checks: [landmarksCheck, anchorsCheck, urlsCheck],
+      },
+      {
+        id: 'extras',
+        title: 'Agent extras (MCP, OpenAPI, rules)',
+        maxScore: 15,
+        checks: [openApiCheck, mcpCheck, extrasCheck],
+      },
+    ].map(cat => ({
+      ...cat,
+      score: cat.checks.reduce((sum, c) => sum + c.points, 0),
+    }));
+
+    let totalScore = categories.reduce((sum, cat) => sum + cat.score, 0);
+    if (blocked) totalScore = Math.min(totalScore, 20);
+
+    let grade;
+    let verdict;
+    if (blocked) {
+      grade = 'Blocked';
+      verdict = 'Plain HTTP requests hit a bot wall or auth gate, so coding agents cannot read these docs.';
+    } else if (totalScore >= 80) {
+      grade = 'Agent-ready';
+      verdict = 'Coding agents can discover, fetch, and copy working code from these docs with low friction.';
+    } else if (totalScore >= 60) {
+      grade = 'Usable with friction';
+      verdict = 'Agents can read these docs, but missing Markdown, index files, or specs still waste tokens and cause guesses.';
+    } else if (totalScore >= 40) {
+      grade = 'Needs work';
+      verdict = 'Agents have to scrape noisy HTML or hunt for examples. A few targeted fixes will cut failures fast.';
+    } else {
+      grade = 'Hostile to agents';
+      verdict = 'Coding agents will struggle to index, parse, or run anything from this page without human babysitting.';
+    }
+
+    // Build prioritized fix list from every non-passing check
+    const fixCatalog = {
+      'llms-txt': {
+        impact: 'high',
+        title: 'Publish a real /llms.txt index at the docs root',
+        detail: 'Return plain text/markdown (never a 200 HTML soft-404) with an H1 name, a one-line summary, and grouped markdown links to your quickstart, core guides, and API reference.',
+        snippet: `# Your Product Docs\n\n> One-sentence summary of what the product does.\n\n## Start here\n- [Quickstart](${origin}/docs/quickstart.md): Install and make your first call\n- [Authentication](${origin}/docs/auth.md): API keys and headers`,
+      },
+      'markdown-version': {
+        impact: 'high',
+        title: 'Serve clean Markdown for every docs page',
+        detail: 'Support Accept: text/markdown content negotiation or a .md sibling URL for each page, and advertise it with <link rel="alternate" type="text/markdown" href="..."> so agents skip HTML chrome.',
+      },
+      'ssr-content': {
+        impact: 'high',
+        title: blocked ? 'Allow unauthenticated GET requests to public docs' : 'Pre-render docs HTML instead of relying on client-side JS',
+        detail: blocked
+          ? 'Exempt public documentation routes from bot challenges, WAF blocks, and login gates so agent fetchers can read them.'
+          : 'Render documentation pages statically or on the server so the full text and code blocks appear in the initial HTTP response.',
+      },
+      'code-examples': {
+        impact: 'high',
+        title: 'Add a copy-paste quickstart snippet directly in HTML/Markdown',
+        detail: 'Put an install command and a minimal working example in real <pre><code> blocks (not screenshots or interactive-only sandboxes) on the entry page.',
+      },
+      'copy-paste-commands': {
+        impact: 'high',
+        title: 'Include both install and first-call commands',
+        detail: 'Show exact package installation, required environment variable names, and one minimal request or SDK call an agent can run verbatim.',
+      },
+      'signal-noise': {
+        impact: 'medium',
+        title: 'Trim HTML and hydration payload bloat',
+        detail: 'Keep inline script/hydration JSON out of docs pages or serve a Markdown route so agents do not burn thousands of tokens on layout chrome.',
+      },
+      'robots-crawlers': {
+        impact: 'medium',
+        title: 'Unblock documentation crawlers in /robots.txt',
+        detail: 'Allow public docs paths in /robots.txt and point to your /sitemap.xml so agent indexers stay current.',
+      },
+      'semantic-landmarks': {
+        impact: 'medium',
+        title: 'Wrap docs content in <main> with a single H1 and clear H2/H3 sections',
+        detail: 'Semantic landmarks let HTML-to-Markdown extractors drop navigation and footer noise cleanly.',
+      },
+      'section-anchors': {
+        impact: 'medium',
+        title: 'Add stable id attributes to every H2 and H3 heading',
+        detail: 'Auto-generate slug IDs on section headings so coding agents can link and cite exact subsections.',
+      },
+      'stable-urls': {
+        impact: 'medium',
+        title: 'Add canonical tags, page metadata, and /sitemap.xml',
+        detail: 'Use path-based URLs (never #/ hash routes), include <link rel="canonical"> and <meta name="description">, and publish /sitemap.xml.',
+      },
+      'language-tags': {
+        impact: 'low',
+        title: 'Tag every code block with its language',
+        detail: 'Add language-bash, language-ts, language-python, or fenced info strings so agents distinguish commands from application code.',
+      },
+      'llms-full': {
+        impact: 'low',
+        title: 'Generate /llms-full.txt for single-fetch ingestion',
+        detail: 'Concatenate your core docs Markdown into /llms-full.txt at build time so agents can pull the full guide in one request.',
+      },
+      'openapi-spec': {
+        impact: 'low',
+        title: 'Expose an OpenAPI spec at /openapi.json or /openapi.yaml',
+        detail: 'Publish your OpenAPI schema at a stable URL and link it from /llms.txt so agents generate exact API payloads.',
+      },
+      'mcp-support': {
+        impact: 'low',
+        title: 'Add a read-only docs MCP server (or document it clearly)',
+        detail: 'A hosted docs MCP endpoint lets Cursor and Claude Code search your docs directly inside the editor.',
+      },
+      'agent-files-repo': {
+        impact: 'low',
+        title: 'Publish an AGENTS.md or link a public examples repo',
+        detail: 'Give coding agents a short AGENTS.md (or starter repo) listing SDK conventions, version pins, and common gotchas.',
+      },
+    };
+
+    const impactOrder = {high: 0, medium: 1, low: 2};
+    const fixes = [];
+    for (const cat of categories) {
+      for (const check of cat.checks) {
+        if (check.status === 'pass') continue;
+        const template = fixCatalog[check.id];
+        if (!template) continue;
+        fixes.push({
+          id: check.id,
+          impact: check.status === 'fail' ? template.impact : (template.impact === 'high' ? 'medium' : 'low'),
+          category: cat.title,
+          title: template.title,
+          detail: template.detail,
+          evidence: check.evidence,
+          ...(template.snippet ? {snippet: template.snippet} : {}),
+        });
+      }
+    }
+    fixes.sort((a, b) => impactOrder[a.impact] - impactOrder[b.impact]);
+
+    const allChecks = categories.flatMap(c => c.checks);
+    return json(response, 200, {
+      ok: true,
+      url: normalized.url.href,
+      finalUrl,
+      host: finalParsed.hostname,
+      title: htmlInfo?.title || finalParsed.hostname,
+      checkedAt: new Date(timestamp).toISOString(),
+      score: totalScore,
+      grade,
+      verdict,
+      blocked,
+      metrics: {
+        rawBytes,
+        textBytes,
+        signalRatio: Math.round(signalRatio * 100),
+        rawTokens,
+        cleanTokens,
+        checksPassed: allChecks.filter(c => c.status === 'pass').length,
+        checksWarned: allChecks.filter(c => c.status === 'warn').length,
+        checksFailed: allChecks.filter(c => c.status === 'fail').length,
+        codeBlockCount: codeStats.total,
+        headingCount: headings.length,
+        llmsLinkCount,
+      },
+      categories,
+      fixes,
+      probed,
+    });
+  };
+}
+
+export default createDocsCheckHandler();
