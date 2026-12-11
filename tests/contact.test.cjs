@@ -144,6 +144,6 @@ test('never claims success for a rejected, failed, timed-out or malformed Resend
     const result = await s.request();
     assert.equal(result.status,502);
     assert.equal(result.body.ok,false);
-    assert.match(result.body.error,/email me directly/);
+    assert.match(result.body.error,/email us directly/);
   }
 });

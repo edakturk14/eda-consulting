@@ -4,7 +4,7 @@ const {readFileSync} = require('node:fs');
 const {createHash} = require('node:crypto');
 
 test('every generated page versions its stylesheets, scripts, brand images and icons with their current contents', () => {
-  for (const page of ['index.html','work/index.html','writing/index.html','work-with-me/index.html','experience/index.html']) {
+  for (const page of ['index.html','work/index.html','writing/index.html','work-with-us/index.html','experience/index.html']) {
     const html = readFileSync(page, 'utf8');
     const assets = [...html.matchAll(/(?:src|href)="\/([^"?#]+\.(?:css|js|png|svg|ico))\?v=([a-f0-9]{12})"/g)];
     for (const required of ['styles.css','gallery.js','navigation.js','motion.js','assets/logos/push-to-prod-wordmark.png','assets/logos/push-to-prod-wordmark-light.png','favicon.svg','favicon.ico','favicon-16x16.png','favicon-32x32.png','apple-touch-icon.png']) {
@@ -27,7 +27,7 @@ test('the PNG favicon fallbacks and touch icon have the advertised dimensions', 
 });
 
 test('the shared home link exposes the studio name and a logo for each theme', () => {
-  for (const page of ['index.html','work/index.html','writing/index.html','work-with-me/index.html','experience/index.html']) {
+  for (const page of ['index.html','work/index.html','writing/index.html','work-with-us/index.html','experience/index.html']) {
     const html = readFileSync(page, 'utf8');
     const [, wordmark] = html.match(/<a class="name" href="\/" aria-label="Push to Prod Studio — Home">([^]*?)<\/a>/);
     assert.match(wordmark, /class="brand-wordmark brand-wordmark-light" src="\/assets\/logos\/push-to-prod-wordmark\.png\?/);
@@ -37,7 +37,7 @@ test('the shared home link exposes the studio name and a logo for each theme', (
 
 test('every generated page credits Push to Prod Studio in its footer', () => {
   const year = new Date().getUTCFullYear();
-  for (const page of ['index.html','work/index.html','writing/index.html','work-with-me/index.html','experience/index.html']) {
+  for (const page of ['index.html','work/index.html','writing/index.html','work-with-us/index.html','experience/index.html']) {
     const html = readFileSync(page, 'utf8');
     assert.ok(html.includes(`<p class="footer-credit">© ${year} Push to Prod Studio</p>`), page);
   }

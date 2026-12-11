@@ -1,10 +1,10 @@
-import {origin, pages} from './site.mjs';
+import {origin, pages, studio} from './site.mjs';
 import {services, questions} from './services.mjs';
 
 export const identity = {
   name:'Eda Akturk',
   image:'/eda-akturk.jpeg',
-  description:'Technical content, education, and community growth for companies and organizations.',
+  description:'Eda Akturk is the founder of Push to Prod Studio.',
   profiles:[
     'https://x.com/edatweets_',
     'https://www.linkedin.com/in/eda-akturk-a9624b105/',
@@ -14,7 +14,7 @@ export const identity = {
 };
 export const social = {
   image:'/assets/social/push-to-prod-wordmark.png',
-  alt:'Push to Prod Studio. I make complicated technology easier to understand.',
+  alt:'Push to Prod Studio. Making complicated technology easier to understand.',
   width:1200,
   height:630,
 };
@@ -22,6 +22,7 @@ export const social = {
 export function structuredData(page) {
   const canonical = `${origin}${page.path}`;
   const personID = `${origin}/#person`;
+  const studioID = `${origin}/#organization`;
   const websiteID = `${origin}/#website`;
   const serviceID = `${origin}/#professional-service`;
   const webpage = {
@@ -32,30 +33,32 @@ export function structuredData(page) {
     description:page.description,
     inLanguage:'en',
     isPartOf:{'@id':websiteID},
-    about:{'@id':personID},
+    about:{'@id':['home', 'work-with-me'].includes(page.id) ? studioID : personID},
   };
   // Every route is understandable on its own, with the same linked identity.
   const graph = [webpage, {
       '@type':'WebSite', '@id':websiteID, url:`${origin}/`,
-      name:identity.name, inLanguage:'en', publisher:{'@id':personID},
+      name:studio.name, inLanguage:'en', publisher:{'@id':studioID},
+    }, {
+      '@type':'Organization', '@id':studioID, name:studio.name,
+      url:`${origin}/`, description:studio.description, founder:{'@id':personID},
+      mainEntityOfPage:{'@id':`${origin}/#webpage`},
     }, {
       '@type':'Person', '@id':personID, name:identity.name,
-      url:`${origin}/`, image:`${origin}${identity.image}`,
+      url:`${origin}/#about`, image:`${origin}${identity.image}`,
       description:identity.description,
       sameAs:identity.profiles,
-      mainEntityOfPage:{'@id':`${origin}/#webpage`},
     }];
-  if (page.id === 'home') webpage.mainEntity = {'@id':personID};
+  if (page.id === 'home') webpage.mainEntity = {'@id':studioID};
   if (page.id === 'work-with-me') {
     webpage.mainEntity = {'@id':serviceID};
     const faqID = `${canonical}#services-faq-title`;
     webpage.hasPart = {'@id':faqID};
     graph.push({
-      // This is an individual's service, not a physical LocalBusiness.
       '@type':'Service', '@id':serviceID,
-      name:identity.name, url:canonical, description:page.description,
+      name:studio.name, url:canonical, description:page.description,
       image:`${origin}${social.image}`,
-      provider:{'@id':personID},
+      provider:{'@id':studioID},
       serviceType:services.map(service => service.name),
       hasOfferCatalog:{
         '@type':'OfferCatalog', name:'How we can work together',
@@ -63,7 +66,7 @@ export function structuredData(page) {
           '@type':'Offer',
           itemOffered:{
             '@type':'Service', name:service.name, description:service.description,
-            provider:{'@id':personID},
+            provider:{'@id':studioID},
           },
         })),
       },
@@ -83,5 +86,5 @@ export function structuredData(page) {
 // A small optional reading guide, not a ranking signal or crawler permission.
 // Reuse approved copy so it cannot drift into a separate marketing page.
 export function llmsText() {
-  return `# ${identity.name}\n\n> ${identity.description}\n\n## Services\n\n${services.map(service => `- [${service.name}](${origin}/work-with-me/#services-title): ${service.description}`).join('\n')}\n\n## Pages\n\n${pages.map(page => `- [${page.title}](${origin}${page.path}): ${page.description}`).join('\n')}\n\n## Profiles\n\n${identity.profiles.map(url => `- [${new URL(url).hostname}](${url})`).join('\n')}\n`;
+  return `# ${studio.name}\n\n> ${studio.description}\n\n## Services\n\n${services.map(service => `- [${service.name}](${origin}/work-with-us/#services-title): ${service.description}`).join('\n')}\n\n## Pages\n\n${pages.map(page => `- [${page.title}](${origin}${page.path}): ${page.description}`).join('\n')}\n\n## Founder profiles (${identity.name})\n\n${identity.profiles.map(url => `- [${new URL(url).hostname}](${url})`).join('\n')}\n`;
 }
