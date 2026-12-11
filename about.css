@@ -4,7 +4,7 @@
 .home-page .home-intro { padding-top:var(--space-64); }
 .home-page .home-intro h1 { max-width:880px; }
 .home-links .home-secondary { --button-background:transparent; --button-text:var(--ink); --button-hover:var(--surface-hover); border:var(--border-subtle); }
-.home-background + .home-history { margin-top:var(--space-48); }
+.home-page .home-history { margin-top:var(--space-96); }
 .home-background { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,.62fr); column-gap:var(--space-48); align-items:start; }
 .home-background > .home-section-title { grid-column:1; grid-row:1; }
 .home-background > .bio { grid-column:1; grid-row:2; }
@@ -27,5 +27,5 @@
   .home-background .home-section-title { margin-bottom:0; }
   .home-portrait { width:100%; max-width:260px; }
   .home-page .home-intro { padding-top:var(--space-32); }
-  .home-background + .home-history { margin-top:var(--space-32); }
+  .home-page .home-history { margin-top:var(--space-64); }
 }
