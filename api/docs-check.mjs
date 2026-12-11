@@ -782,7 +782,11 @@ function parseRobotsTxt(text, targetPath) {
 
   const blocksAll = isPathBlocked('*', targetPath);
   const blockedAiAgents = aiCrawlers.filter(name => isPathBlocked(name.toLowerCase(), targetPath));
-  return {blocksAll, blockedAiAgents, sitemaps};
+  const allowedAiAgents = aiCrawlers.filter(name => {
+    const key = name.toLowerCase();
+    return groups.has(key) ? !isPathBlocked(key, targetPath) : !blocksAll;
+  });
+  return {blocksAll, blockedAiAgents, allowedAiAgents, sitemaps};
 }
 
 function pickQuickstartLink(links, finalUrl) {
@@ -1798,12 +1802,13 @@ export function createDocsCheckHandler({
       ] : [{label: 'Result', value: llmsFullRes ? `HTTP ${llmsFullRes.status}` : 'Not reachable'}]),
     ];
 
-    const allowedAi = robotsParsed ? aiCrawlers.filter(n => !robotsParsed.blockedAiAgents.includes(n)) : aiCrawlers;
+    const allowedAi = robotsParsed ? robotsParsed.allowedAiAgents : aiCrawlers;
+    const effectiveBlockedAi = robotsParsed ? aiCrawlers.filter(n => !allowedAi.includes(n)) : [];
     robotsCheck.intel = [
       {label: 'Target path checked', value: robotsTarget},
       {label: 'User-agent: *', value: robotsParsed?.blocksAll ? 'Disallowed' : 'Allowed'},
       {label: 'AI crawlers allowed', value: allowedAi.join(', ') || 'None'},
-      ...(robotsParsed?.blockedAiAgents.length ? [{label: 'AI crawlers blocked', value: robotsParsed.blockedAiAgents.join(', ')}] : []),
+      ...(effectiveBlockedAi.length ? [{label: 'AI crawlers blocked', value: effectiveBlockedAi.join(', ')}] : []),
       {label: 'Sitemaps in robots.txt', value: robotsParsed?.sitemaps.length ? robotsParsed.sitemaps.join(', ') : 'None listed'},
     ];
 
