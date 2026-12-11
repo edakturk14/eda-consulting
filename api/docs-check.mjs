@@ -1002,7 +1002,7 @@ export function createDocsCheckHandler({
     const pathSegments = finalParsed.pathname.split('/').filter(Boolean);
     const subpathRoot = pathSegments.length ? `${origin}/${pathSegments[0]}` : null;
 
-    const mainIsMarkdown = mainRes.ok && !isHtmlDocument(mainRes.text, mainRes.contentType) && (isMarkdownContentType(mainRes.contentType) || finalParsed.pathname.endsWith('.md'));
+    const mainIsMarkdown = mainRes.ok && !isHtmlDocument(mainRes.text, mainRes.contentType) && (isMarkdownContentType(mainRes.contentType) || finalParsed.pathname.endsWith('.md') || (/^text\/plain\b/i.test(mainRes.contentType) && /^#\s+/m.test(mainRes.text)));
     const htmlInfo = mainIsMarkdown ? null : analyzeHtml(mainRes.text, finalUrl);
     const blocked = isBotChallenge(mainRes.status, mainRes.text, htmlInfo?.fullVisibleText.length || 0, htmlInfo?.title || '');
     if (!mainRes.ok && !blocked) {
