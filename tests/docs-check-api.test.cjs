@@ -322,3 +322,39 @@ test('parses tilde fences, ignores code comments as headings, and follows links 
   assert.equal(data2.metrics.headingCount, 1);
   assert.equal(data2.metrics.codeBlockCount, 2);
 });
+
+test('counts indented code fences nested in Markdown lists and respects query strings for robots.txt $ rules', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const listMd = [
+    '# Setup',
+    '',
+    '1. Install the CLI:',
+    '',
+    '    ```bash',
+    '    npm install nested-cli',
+    '    ```',
+    '',
+    '2. Run the API call:',
+    '',
+    '    ```js',
+    '    import {run} from "nested-cli";',
+    '    run();',
+    '    ```',
+  ].join('\n');
+  const robotsTxt = 'User-agent: *\nDisallow: /docs$\n';
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      if (url === 'https://docs.nested.example/robots.txt') return fakeResponse(robotsTxt, {contentType: 'text/plain'});
+      if (url === 'https://docs.nested.example/docs?lang=en') return fakeResponse(listMd, {contentType: 'text/markdown'});
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.nested.example/docs?lang=en'}), res);
+  assert.equal(res.statusCode, 200);
+  const data = res.json();
+  assert.equal(data.metrics.codeBlockCount, 2);
+  const robots = data.categories[0].checks.find(c => c.id === 'robots-crawlers');
+  assert.equal(robots.status, 'pass');
+});
