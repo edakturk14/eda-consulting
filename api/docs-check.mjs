@@ -1060,14 +1060,29 @@ export function createDocsCheckHandler({
           maxBytes: 512 * 1024,
         });
         if (qsRes && qsRes.ok) {
-          const qsIsHtml = isHtmlDocument(qsRes.text, qsRes.contentType);
-          const qsBlocks = qsIsHtml
+          let qsIsHtml = isHtmlDocument(qsRes.text, qsRes.contentType);
+          let qsBlocks = qsIsHtml
             ? analyzeHtml(qsRes.text, qsRes.url).codeBlocks
             : analyzeMarkdown(qsRes.text, qsRes.url).codeBlocks;
+          let qsFinalUrl = qsRes.url;
+          if (!qsIsHtml && qsBlocks.length === 0) {
+            const qsHtmlRes = await probeUrl(probed, `Quickstart HTML (${candidate.label.slice(0, 26)})`, candidate.url, {
+              accept: 'text/html, */*;q=0.5',
+              maxBytes: 512 * 1024,
+            });
+            if (qsHtmlRes && qsHtmlRes.ok && isHtmlDocument(qsHtmlRes.text, qsHtmlRes.contentType)) {
+              const htmlBlocks = analyzeHtml(qsHtmlRes.text, qsHtmlRes.url).codeBlocks;
+              if (htmlBlocks.length > 0) {
+                qsBlocks = htmlBlocks;
+                qsIsHtml = true;
+                qsFinalUrl = qsHtmlRes.url;
+              }
+            }
+          }
           if (qsBlocks.length > 0) {
             pageCodeBlocks = qsBlocks;
             quickstartHop = {
-              url: qsRes.url,
+              url: qsFinalUrl,
               label: candidate.label,
               format: qsIsHtml ? 'HTML' : 'Markdown',
             };
