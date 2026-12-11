@@ -704,7 +704,14 @@
         lines.push(`- [${c.status.toUpperCase()}] ${c.title} (${c.points}/${c.maxPoints}): ${c.evidence}`);
         if (Array.isArray(c.intel)) {
           for (const item of c.intel) {
-            lines.push(`  - ${item.label}: ${item.value}`);
+            let val = String(item.value ?? '');
+            if (item.kind === 'code') {
+              const maxRun = Math.max(0, ...[...val.matchAll(/`+/g)].map((m) => m[0].length));
+              const ticks = '`'.repeat(maxRun + 1);
+              const pad = val.startsWith('`') || val.endsWith('`') ? ' ' : '';
+              val = `${ticks}${pad}${val}${pad}${ticks}`;
+            }
+            lines.push(`  - ${item.label}: ${val}`);
           }
         }
       }
