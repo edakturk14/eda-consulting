@@ -2,7 +2,9 @@
 #toolpage { margin:var(--page-top) auto 0; overflow-wrap:anywhere; }
 #toolpage .crumb { display:flex; gap:10px; color:var(--muted); font-size:var(--text-meta); margin-bottom:24px; }
 #toolpage .crumb a:hover { color:var(--accent); }
-#toolpage .work-heading { min-height:auto; margin-bottom:18px; }
+#toolpage .work-heading { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-12) var(--space-16); min-height:auto; margin-bottom:18px; }
+#toolpage .wip { display:inline-flex; align-items:center; gap:var(--space-8); padding:3px 10px; border:var(--border-subtle); border-radius:var(--radius-control); color:var(--muted); font-size:var(--text-meta); line-height:1.5; }
+#toolpage .wip::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--accent); }
 #brief-title { margin:0; }
 #toolpage .lede { max-width:var(--lede-width); font-size:var(--text-body); line-height:1.6; color:var(--body-copy); margin:0; }
 #rb { font-size:var(--text-body); }
