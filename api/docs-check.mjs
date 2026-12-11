@@ -1357,7 +1357,7 @@ export function createDocsCheckHandler({
           evidence: `${pct}% readable text (${formatBytes(textBytes)} text vs ${formatBytes(rawBytes)} raw HTML; ~${cleanTokens.toLocaleString()} vs ~${rawTokens.toLocaleString()} tokens).`,
           why: 'Clean HTML keeps token consumption predictable even when Markdown is not fetched.',
         };
-      } else if (validMdResponse && mdTokens > 0) {
+      } else if (validMdResponse && mdTokens > 0 && tokenSavingsPct > 0) {
         noiseCheck = {
           id: 'signal-noise',
           title: 'Low-noise markup & token efficiency',
