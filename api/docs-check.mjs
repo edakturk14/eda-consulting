@@ -1117,7 +1117,7 @@ export function createDocsCheckHandler({
     ]);
     const agentLinkHeaders = [
       ...parseLinkHeaders(mainRes.link, finalUrl),
-      ...parseLinkHeaders(acceptMdRes?.link, finalUrl),
+      ...parseLinkHeaders(acceptMdRes?.link, acceptMdRes?.url || finalUrl),
     ].filter(
       (item, idx, arr) =>
         agentRelSet.has(item.rel) &&
