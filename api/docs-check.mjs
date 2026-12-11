@@ -1076,7 +1076,11 @@ export function createDocsCheckHandler({
     let commandCodeBlocks = pageCodeBlocks;
     let quickstartHop = null;
     let quickstartCommandHop = null;
-    const entryLinks = htmlInfo ? htmlInfo.links : (mainMdInfo?.links || []);
+    const entryLinks = [
+      ...(htmlInfo?.links || []),
+      ...(mdAnalysis?.links || []),
+      ...(mainMdInfo?.links || []),
+    ];
     const initialCmdStats = pageCodeBlocks.length > 0 ? classifyCodeCommands(pageCodeBlocks) : null;
     const needsQuickstartForCommands = Boolean(
       initialCmdStats && (initialCmdStats.installCount === 0 || initialCmdStats.usageCount === 0),
