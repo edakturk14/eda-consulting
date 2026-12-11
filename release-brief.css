@@ -15,13 +15,7 @@
 #rb :is(a,.example-cta) { color:var(--accent); text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:4px; }
 #rb :is(a,.example-cta):hover { text-decoration-color:currentColor; }
 #rb :is(a,button,input):focus-visible { outline:2px solid var(--accent-focus); outline-offset:var(--focus-offset); }
-#rb .plans { display:flex; flex-wrap:wrap; gap:var(--space-8) var(--space-28); margin:var(--space-24) 0 0; font-size:var(--text-meta); line-height:1.6; }
-#rb .plans div { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 var(--space-8); }
-#rb .plans dt { color:var(--ink); font-weight:var(--weight-medium); }
-#rb .plans dt span { margin-left:4px; color:var(--accent); font-weight:var(--weight-regular); }
-#rb .plans div+div dt span { color:var(--muted); }
-#rb .plans dd { margin:0; color:var(--muted); }
-#rb .form-box { margin:32px 0 56px; }
+#rb .form-box { margin:40px 0 56px; }
 #rb .form-box label { display:block; margin-bottom:var(--space-8); color:var(--ink); font-size:16px; line-height:1.5; }
 #rb .form-row { display:flex; gap:10px; }
 #rb .field { position:relative; flex:1; min-width:0; }
@@ -33,14 +27,22 @@
 #rb .btn:hover { background:var(--surface-hover); }
 #rb .button-primary { min-height:48px; min-width:150px; color:var(--button-text,var(--primary-text)); }
 #rb .button-primary:hover { --button-background:var(--primary-hover); }
-#rb .hint-row,#rb .section-bar,#rb .report-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+#rb .hint-row,#rb .section-bar,#rb .tier-name,#rb .report-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
 #rb .hint-row { margin-top:12px; }
-#rb :is(.hint,.status,.example-cta,.section-bar p,.repo-meta,.callout,.tag,.progress-number) { margin:0; font:400 var(--text-meta)/1.6 var(--font-body); color:var(--muted); letter-spacing:0; text-transform:none; }
+#rb :is(.hint,.status,.example-cta,.section-bar p,.tier-name span,.repo-meta,.callout,.tag,.progress-number) { margin:0; font:400 var(--text-meta)/1.6 var(--font-body); color:var(--muted); letter-spacing:0; text-transform:none; }
 #rb button.example-cta { color:var(--accent); padding:0; border:0; background:none; }
 #rb .status:not(:empty) { margin-top:8px; color:var(--ink); }
+#rb .comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; margin-bottom:48px; }
+#rb .comparison section { border:var(--border-subtle); border-radius:var(--radius-card); padding:var(--space-28); }
 #rb h2 { font:var(--weight-regular) var(--section-title-size)/var(--leading-heading) var(--font-body); letter-spacing:-.5px; margin:0; }
+#rb .tier-name h2 { font-size:var(--text-card); font-weight:var(--weight-strong); line-height:1.5; letter-spacing:-.15px; }
+#rb .comparison section:first-child span,#rb .section-bar .eyebrow { color:var(--accent); }
 #rb ul { list-style:none; padding:0; margin:0; }
-#rb .section-bar .eyebrow { color:var(--accent); }
+#rb .comparison ul { margin-top:var(--space-12); padding-left:var(--space-20); list-style:disc; }
+#rb .comparison li { color:var(--body-copy); font-size:var(--text-body); line-height:1.5; }
+#rb .comparison li+li { margin-top:var(--space-12); }
+#rb .comparison li::marker { color:var(--accent); font-size:.75em; }
+#rb .comparison section+section li::marker { color:var(--muted); }
 #rb .reach { margin:0; color:var(--muted); font-size:var(--text-small); line-height:1.6; }
 #rb .reach a { display:inline-flex; align-items:center; min-height:var(--control-target); margin-left:5px; text-decoration-color:currentColor; text-underline-offset:3px; }
 #rb .reach a:hover { color:var(--ink); }
@@ -85,7 +87,9 @@
   #rb .form-box { margin:28px 0 38px; }
   #rb :is(.form-row,.hint-row) { flex-direction:column; }
   #rb .example-cta { padding:6px 0; }
-  #rb .report-grid { grid-template-columns:1fr; }
+  #rb :is(.comparison,.report-grid) { grid-template-columns:1fr; }
+  #rb .comparison { gap:16px; margin-bottom:32px; }
+  #rb .comparison section { padding:20px; }
   #rb .section-bar .meta { display:none; }
   #rb :is(.plan-row,.source-row) { grid-template-columns:auto minmax(0,1fr); }
   #rb :is(.plan-row,.source-row)>:last-child { grid-column:2; justify-self:start; }
