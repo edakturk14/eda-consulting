@@ -56,11 +56,12 @@ test('example audit is opt-in, makes zero network calls, and rejects local URLs 
   element('example').click();
   assert.equal(element('results').hidden, false);
   assert.equal(element('report-label').textContent, 'Example audit');
-  assert.match(element('score-badge').innerHTML, /54/);
+  assert.match(element('score-badge').innerHTML, /65/);
   assert.match(element('report-note').textContent, /0 AI tokens/);
-  assert.match(element('score-breakdown').innerHTML, /Why 54\/100/);
+  assert.match(element('score-breakdown').innerHTML, /Why 65\/100/);
   assert.match(element('pane-scorecard').innerHTML, /Inspect data/);
-  assert.match(element('pane-fixes').innerHTML, /\+14 pts/);
+  assert.match(element('pane-fixes').innerHTML, /Caps at 79/);
+  assert.match(element('pane-fixes').innerHTML, /\+10 pts/);
   assert.equal(requests.length, 0);
 });
 

@@ -86,15 +86,19 @@ test('scores an agent-ready docs site high across all five categories', async ()
     <link rel="alternate" type="text/markdown" href="https://docs.good.example/quickstart.md">
   </head><body><main>
     <h1>Quickstart</h1>
-    <p>${'Install the SDK and make your first authenticated request in under a minute. '.repeat(15)}</p>
+    <p>Prerequisites: Node.js 18+ and an API key from the GoodDocs dashboard under Settings -> API Keys. ${'Install the SDK and make your first authenticated request in under a minute. '.repeat(12)}</p>
     <h2 id="install">Install</h2>
     <pre><code class="language-bash">npm install @good/sdk</code></pre>
     <h2 id="first-call">First call</h2>
     <pre><code class="language-ts">import { Client } from '@good/sdk';\nconst client = new Client({ apiKey: process.env.API_KEY });\nawait client.ping();</code></pre>
+    <h2 id="expected-output">Expected response</h2>
+    <pre><code class="language-json">{"ok": true, "status": "healthy", "id": "req_123"}</code></pre>
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <p>If you get a 403 error, give the key \`projects:read\` permission in Settings -> API Keys.</p>
     <p>See our <a href="https://github.com/good/sdk">GitHub repo</a> and MCP server docs.</p>
   </main></body></html>`;
 
-  const goodMd = `# Quickstart\n\n## Install\n\`\`\`bash\nnpm install @good/sdk\n\`\`\`\n\n## First call\n\`\`\`ts\nimport { Client } from '@good/sdk';\nconst client = new Client({ apiKey: process.env.API_KEY });\nawait client.ping();\n\`\`\`\n`;
+  const goodMd = `# Quickstart\n\nPrerequisites: Node.js 18+ and an API key from the GoodDocs dashboard.\n\n## Install\n\`\`\`bash\nnpm install @good/sdk\n\`\`\`\n\n## First call\n\`\`\`ts\nimport { Client } from '@good/sdk';\nconst client = new Client({ apiKey: process.env.API_KEY });\nawait client.ping();\n\`\`\`\n\n## Expected response\n\`\`\`json\n{"ok": true, "status": "healthy", "id": "req_123"}\n\`\`\`\n\n## Troubleshooting\nIf you get a 403 error, give the key \`projects:read\` permission.\n`;
   const llms = `# GoodDocs\n\n> Developer docs.\n\n- [Quickstart](https://docs.good.example/quickstart.md)\n- [Auth](https://docs.good.example/auth.md)\n- [API](https://docs.good.example/api.md)\n- [SDK](https://docs.good.example/sdk.md)\n- [MCP](https://docs.good.example/mcp.md)\n`;
 
   const handler = createDocsCheckHandler({
@@ -150,14 +154,18 @@ test('catches soft-404 llms.txt, JS-only SPA shells, and blocked AI crawlers agg
   const data = res.json();
   assert.ok(data.score < 20, `Expected harsh score for JS shell, got ${data.score}`);
   assert.equal(data.grade, 'Hostile to agents');
-  const llms = data.categories[0].checks.find(c => c.id === 'llms-txt');
+  const discoveryCat = data.categories.find(c => c.id === 'discovery');
+  const llms = discoveryCat.checks.find(c => c.id === 'llms-txt');
   assert.equal(llms.status, 'fail');
   assert.match(llms.evidence, /soft 404/i);
-  const robots = data.categories[0].checks.find(c => c.id === 'robots-crawlers');
+  const robots = discoveryCat.checks.find(c => c.id === 'robots-crawlers');
   assert.equal(robots.status, 'warn');
   assert.match(robots.evidence, /ClaudeBot/);
   assert.match(robots.evidence, /GPTBot/);
-  assert.ok(data.fixes.some(f => f.id === 'llms-txt' && f.impact === 'high'));
+  assert.equal(data.fixes[0].id, 'ssr-content');
+  assert.equal(data.fixes[0].capped, true);
+  assert.equal(data.fixes[0].capLimit, 20);
+  assert.ok(data.fixes.some(f => f.id === 'llms-txt'));
   assert.ok(data.fixes.some(f => f.id === 'ssr-content' && f.impact === 'high'));
 });
 
@@ -178,9 +186,9 @@ test('follows a linked Quickstart page when the entry page has no code blocks', 
   const res = mockRes();
   await handler(mockReq({url: 'https://docs.hop.example/'}), res);
   const data = res.json();
-  const codeCheck = data.categories.find(c => c.id === 'quickstart').checks.find(c => c.id === 'code-examples');
-  assert.equal(codeCheck.status, 'warn');
-  assert.match(codeCheck.evidence, /\/quickstart/);
+  const actionCheck = data.categories.find(c => c.id === 'first-task').checks.find(c => c.id === 'task-action');
+  assert.equal(actionCheck.status, 'pass');
+  assert.match(actionCheck.evidence, /\/quickstart/);
   assert.equal(data.metrics.codeBlockCount, 2);
 });
 
@@ -241,7 +249,7 @@ test('handles robots.txt group scoping, wildcards, and $ end-anchors accurately'
   const res = mockRes();
   await handler(mockReq({url: 'https://docs.robots.example/docs/intro'}), res);
   const data = res.json();
-  const robots = data.categories[0].checks.find(c => c.id === 'robots-crawlers');
+  const robots = data.categories.find(c => c.id === 'discovery').checks.find(c => c.id === 'robots-crawlers');
   assert.equal(robots.status, 'warn');
   assert.match(robots.evidence, /ClaudeBot/);
   assert.doesNotMatch(robots.evidence, /GPTBot/);
@@ -311,8 +319,8 @@ test('parses tilde fences, ignores code comments as headings, and follows links 
   await handler(mockReq({url: 'https://docs.md.example/guide.md'}), res);
   const data = res.json();
   assert.equal(data.metrics.codeBlockCount, 2);
-  const repoCheck = data.categories[4].checks.find(c => c.id === 'agent-files-repo');
-  assert.equal(repoCheck.status, 'warn');
+  const repoCheck = data.categories.find(c => c.id === 'extras').checks.find(c => c.id === 'agent-files-repo');
+  assert.equal(repoCheck.status, 'pass');
   assert.match(repoCheck.evidence, /GitHub/i);
 
   // Direct quickstart page should have only 1 H1 (not the # comments inside code fences)
@@ -355,7 +363,7 @@ test('counts indented code fences nested in Markdown lists and respects query st
   assert.equal(res.statusCode, 200);
   const data = res.json();
   assert.equal(data.metrics.codeBlockCount, 2);
-  const robots = data.categories[0].checks.find(c => c.id === 'robots-crawlers');
+  const robots = data.categories.find(c => c.id === 'discovery').checks.find(c => c.id === 'robots-crawlers');
   assert.equal(robots.status, 'pass');
 });
 
@@ -402,8 +410,8 @@ test('closes quoted code fences when blockquote ends and ignores 4-space-indente
   const data2 = res2.json();
   assert.equal(data2.metrics.headingCount, 2);
   assert.equal(data2.metrics.codeBlockCount, 1);
-  const repoCheck = data2.categories[4].checks.find(c => c.id === 'agent-files-repo');
-  assert.equal(repoCheck.status, 'warn');
+  const repoCheck = data2.categories.find(c => c.id === 'extras').checks.find(c => c.id === 'agent-files-repo');
+  assert.equal(repoCheck.status, 'pass');
   assert.match(repoCheck.evidence, /GitHub/i);
 });
 
@@ -441,12 +449,11 @@ test('returns platform, deductions, per-check intel, agent Link headers, and fai
   assert.equal(data.agentLinkHeaders[0].rel, 'llms-txt');
   assert.ok(data.metrics.markdownTokens > 0);
   assert.ok(data.metrics.tokenSavingsPct >= 90);
-  const noise = data.categories[1].checks.find(c => c.id === 'signal-noise');
+  const noise = data.categories.find(c => c.id === 'markdown').checks.find(c => c.id === 'signal-noise');
   assert.equal(noise.status, 'pass');
-  assert.equal(noise.points, 6);
+  assert.equal(noise.points, 10);
   assert.ok(Array.isArray(noise.intel) && noise.intel.length >= 3);
   assert.ok(Array.isArray(data.deductions) && data.deductions.length > 0);
-  assert.ok(data.deductions[0].lostPoints >= data.deductions[data.deductions.length - 1].lostPoints);
   assert.ok(data.fixes.every(f => typeof f.potentialPoints === 'number'));
   for (const cat of data.categories) {
     for (const check of cat.checks) {
@@ -489,12 +496,198 @@ test('follows robots.txt Sitemap fallback and subpath llms-full.txt', async () =
   await handler(mockReq({url: 'https://docs.sub.example/docs/overview'}), res);
   assert.equal(res.statusCode, 200);
   const data = res.json();
-  const llmsFull = data.categories[0].checks.find(c => c.id === 'llms-full');
-  const stableUrls = data.categories[3].checks.find(c => c.id === 'stable-urls');
-  const anchors = data.categories[3].checks.find(c => c.id === 'section-anchors');
+  const llmsFull = data.categories.find(c => c.id === 'discovery').checks.find(c => c.id === 'llms-full');
+  const stableUrls = data.categories.find(c => c.id === 'structure').checks.find(c => c.id === 'stable-urls');
+  const anchors = data.categories.find(c => c.id === 'structure').checks.find(c => c.id === 'section-anchors');
   assert.equal(llmsFull.status, 'pass');
   assert.match(llmsFull.evidence, /\/docs\/llms-full\.txt/);
   assert.equal(stableUrls.status, 'pass');
   assert.match(stableUrls.evidence, /\/sitemap-index\.xml/);
   assert.equal(anchors.status, 'pass');
+});
+
+test('regression: polished setup-only guide (install + import + API key, no product action) caps at 49', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const setupOnlyHtml = `<!doctype html><html><head>
+    <title>Setup Guide — PolishedDocs</title>
+    <meta name="description" content="Install the SDK and configure your API key.">
+    <link rel="canonical" href="https://docs.setup-only.example/setup">
+    <link rel="alternate" type="text/markdown" href="https://docs.setup-only.example/setup.md">
+  </head><body><main>
+    <h1>Setup Guide</h1>
+    <p>Prerequisites: Node.js 18+. Create an API key in the dashboard under Settings -> API Keys. ${'Clean documentation explaining SDK setup and environment variables. '.repeat(12)}</p>
+    <h2 id="install">Install</h2>
+    <pre><code class="language-bash">npm install @polished/sdk</code></pre>
+    <h2 id="configure">Configure your API key</h2>
+    <pre><code class="language-bash">export POLISHED_API_KEY="sk-live-example"</code></pre>
+    <pre><code class="language-ts">import { PolishedClient } from '@polished/sdk';\nconst client = new PolishedClient({ apiKey: process.env.POLISHED_API_KEY });</code></pre>
+    <p>See our <a href="https://github.com/polished/sdk">GitHub repo</a> and MCP server docs.</p>
+  </main></body></html>`;
+  const setupOnlyMd = `# Setup Guide\n\nPrerequisites: Node.js 18+. Create an API key in the dashboard.\n\n## Install\n\`\`\`bash\nnpm install @polished/sdk\n\`\`\`\n\n## Configure\n\`\`\`bash\nexport POLISHED_API_KEY="sk-live-example"\n\`\`\`\n\n\`\`\`ts\nimport { PolishedClient } from '@polished/sdk';\nconst client = new PolishedClient({ apiKey: process.env.POLISHED_API_KEY });\n\`\`\`\n`;
+  const llms = `# PolishedDocs\n\n- [Setup](https://docs.setup-only.example/setup.md)\n- [A](https://docs.setup-only.example/a)\n- [B](https://docs.setup-only.example/b)\n- [C](https://docs.setup-only.example/c)\n- [D](https://docs.setup-only.example/d)\n`;
+
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url, opts) => {
+      const accept = String(opts?.headers?.Accept || opts?.headers?.accept || '');
+      if (url === 'https://docs.setup-only.example/setup' && accept.includes('text/markdown')) {
+        return fakeResponse(setupOnlyMd, {contentType: 'text/markdown'});
+      }
+      if (url === 'https://docs.setup-only.example/setup') return fakeResponse(setupOnlyHtml);
+      if (url === 'https://docs.setup-only.example/setup.md') return fakeResponse(setupOnlyMd, {contentType: 'text/markdown'});
+      if (url === 'https://docs.setup-only.example/llms.txt') return fakeResponse(llms, {contentType: 'text/plain'});
+      if (url === 'https://docs.setup-only.example/llms-full.txt') return fakeResponse('# Full\n' + 'content '.repeat(120), {contentType: 'text/plain'});
+      if (url === 'https://docs.setup-only.example/robots.txt') return fakeResponse('User-agent: *\nAllow: /\nSitemap: https://docs.setup-only.example/sitemap.xml\n', {contentType: 'text/plain'});
+      if (url === 'https://docs.setup-only.example/sitemap.xml') return fakeResponse('<urlset><url><loc>https://docs.setup-only.example/setup</loc></url></urlset>', {contentType: 'application/xml'});
+      if (url === 'https://docs.setup-only.example/openapi.json') return fakeResponse('{"openapi":"3.1.0"}', {contentType: 'application/json'});
+      if (url === 'https://docs.setup-only.example/.well-known/mcp.json') return fakeResponse('{"name":"polished"}', {contentType: 'application/json'});
+      if (url === 'https://docs.setup-only.example/AGENTS.md') return fakeResponse('# Agent rules\nAlways check credentials before running.', {contentType: 'text/markdown'});
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.setup-only.example/setup'}), res);
+  assert.equal(res.statusCode, 200);
+  const data = res.json();
+  assert.ok(data.score <= 49, `Expected setup-only guide to score <= 49, got ${data.score}`);
+  assert.notEqual(data.grade, 'Agent-ready');
+  const firstTaskCat = data.categories.find(c => c.id === 'first-task');
+  assert.equal(firstTaskCat.checks.find(c => c.id === 'task-action').points, 0);
+  assert.equal(data.fixes[0].id, 'task-action');
+  assert.equal(data.fixes[0].capped, true);
+  assert.equal(data.fixes[0].capLimit, 49);
+  assert.equal(data.deductions[0].id, 'task-action');
+  assert.equal(data.deductions[0].capped, true);
+});
+
+test('regression: real request with no expected result caps at 79 and puts missing result first in fixes', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const noResultHtml = `<!doctype html><html><head>
+    <title>API Quickstart — NoResultDocs</title>
+    <meta name="description" content="Make your first API request.">
+    <link rel="canonical" href="https://docs.no-result.example/quickstart">
+    <link rel="alternate" type="text/markdown" href="https://docs.no-result.example/quickstart.md">
+  </head><body><main>
+    <h1>API Quickstart</h1>
+    <p>Prerequisites: curl and an API key from the developer dashboard. ${'Follow these steps to call the projects endpoint right away. '.repeat(12)}</p>
+    <h2 id="request">Make a request</h2>
+    <pre><code class="language-bash">curl -H "Authorization: Bearer $ACME_API_KEY" https://api.no-result.example/v1/projects</code></pre>
+    <h2 id="errors">Troubleshooting</h2>
+    <p>If you get a 403, give the key \`projects:read\` permission in the dashboard.</p>
+    <p>See our <a href="https://github.com/no-result/sdk">GitHub repo</a> and MCP server docs.</p>
+  </main></body></html>`;
+  const llms = `# NoResultDocs\n\n- [Quickstart](https://docs.no-result.example/quickstart.md)\n- [A](https://docs.no-result.example/a)\n- [B](https://docs.no-result.example/b)\n- [C](https://docs.no-result.example/c)\n- [D](https://docs.no-result.example/d)\n`;
+
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      if (url === 'https://docs.no-result.example/quickstart') return fakeResponse(noResultHtml);
+      if (url === 'https://docs.no-result.example/llms.txt') return fakeResponse(llms, {contentType: 'text/plain'});
+      if (url === 'https://docs.no-result.example/llms-full.txt') return fakeResponse('# Full\n' + 'content '.repeat(120), {contentType: 'text/plain'});
+      if (url === 'https://docs.no-result.example/robots.txt') return fakeResponse('User-agent: *\nAllow: /\nSitemap: https://docs.no-result.example/sitemap.xml\n', {contentType: 'text/plain'});
+      if (url === 'https://docs.no-result.example/sitemap.xml') return fakeResponse('<urlset><url><loc>https://docs.no-result.example/quickstart</loc></url></urlset>', {contentType: 'application/xml'});
+      if (url === 'https://docs.no-result.example/openapi.json') return fakeResponse('{"openapi":"3.1.0"}', {contentType: 'application/json'});
+      if (url === 'https://docs.no-result.example/.well-known/mcp.json') return fakeResponse('{"name":"no-result"}', {contentType: 'application/json'});
+      if (url === 'https://docs.no-result.example/AGENTS.md') return fakeResponse('# Rules\nUse v1 endpoints for all API requests.', {contentType: 'text/markdown'});
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.no-result.example/quickstart'}), res);
+  assert.equal(res.statusCode, 200);
+  const data = res.json();
+  assert.ok(data.score <= 79, `Expected action-without-result guide to score <= 79, got ${data.score}`);
+  assert.notEqual(data.grade, 'Agent-ready');
+  const firstTaskCat = data.categories.find(c => c.id === 'first-task');
+  assert.equal(firstTaskCat.checks.find(c => c.id === 'task-action').points, 14);
+  assert.equal(firstTaskCat.checks.find(c => c.id === 'task-result').points, 0);
+  assert.equal(data.fixes[0].id, 'task-result');
+  assert.equal(data.fixes[0].capped, true);
+  assert.equal(data.fixes[0].capLimit, 79);
+});
+
+test('regression: complete plain-HTML walkthrough earns Agent-ready (>= 85) without llms.txt, MCP, or OpenAPI', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const plainHtml = `<!doctype html><html><head>
+    <title>Quickstart — PlainHtmlDocs</title>
+    <meta name="description" content="Complete plain-HTML walkthrough to list projects.">
+    <link rel="canonical" href="https://docs.plain.example/quickstart">
+  </head><body><main>
+    <h1>Quickstart</h1>
+    <p>Prerequisites: Node.js 18+ and an API key. Create a key in the PlainHtmlDocs dashboard under Settings -> API Keys before running the commands below. ${'This plain HTML guide walks through your first working request and how to verify success. '.repeat(10)}</p>
+    <h2 id="install">1. Install</h2>
+    <pre><code class="language-bash">npm install @plain/sdk</code></pre>
+    <h2 id="list-projects">2. List your projects</h2>
+    <pre><code class="language-bash">curl -H "Authorization: Bearer $PLAIN_API_KEY" https://api.plain.example/v1/projects</code></pre>
+    <h2 id="expected-response">3. Verify the response</h2>
+    <p>You should receive HTTP 200 with a JSON response body listing your projects:</p>
+    <pre><code class="language-json">{"ok": true, "projects": [{"id": "prj_01", "name": "default"}]}</code></pre>
+    <h2 id="recovery">4. Troubleshooting</h2>
+    <p>If you get a 403, give the key \`projects:read\` permission in Settings -> API Keys.</p>
+  </main></body></html>`;
+
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      if (url === 'https://docs.plain.example/quickstart') return fakeResponse(plainHtml);
+      if (url === 'https://docs.plain.example/robots.txt') return fakeResponse('User-agent: *\nAllow: /\nSitemap: https://docs.plain.example/sitemap.xml\n', {contentType: 'text/plain'});
+      if (url === 'https://docs.plain.example/sitemap.xml') return fakeResponse('<urlset><url><loc>https://docs.plain.example/quickstart</loc></url></urlset>', {contentType: 'application/xml'});
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.plain.example/quickstart'}), res);
+  assert.equal(res.statusCode, 200);
+  const data = res.json();
+  assert.ok(data.score >= 85, `Expected plain-HTML walkthrough to score >= 85, got ${data.score}`);
+  assert.equal(data.grade, 'Agent-ready');
+  const firstTaskCat = data.categories.find(c => c.id === 'first-task');
+  assert.equal(firstTaskCat.score, 40);
+  for (const check of firstTaskCat.checks) {
+    assert.match(check.evidence, /\/quickstart/, `Expected page citation in ${check.id}`);
+  }
+});
+
+test('recovery awards 0 for generic "check your configuration" advice and caps unexplained credentials at 79', async () => {
+  const {createDocsCheckHandler} = await loadApi();
+  const vagueHtml = `<!doctype html><html><head>
+    <title>Quickstart — VagueDocs</title>
+    <meta name="description" content="Quickstart">
+    <link rel="canonical" href="https://docs.vague.example/quickstart">
+  </head><body><main>
+    <h1>Quickstart</h1>
+    <p>Prerequisites: Node.js 18+. ${'Run the command below to call the API. '.repeat(15)}</p>
+    <h2 id="install">Install</h2>
+    <pre><code class="language-bash">npm install @vague/sdk\nexport VAGUE_API_KEY="sk-12345"</code></pre>
+    <h2 id="run">Run</h2>
+    <pre><code class="language-bash">curl -H "Authorization: Bearer $VAGUE_API_KEY" https://api.vague.example/v1/items</code></pre>
+    <h2 id="output">Output</h2>
+    <pre><code class="language-json">{"ok": true, "items": []}</code></pre>
+    <h2 id="errors">Errors</h2>
+    <p>If you get a 403 error, check your configuration.</p>
+  </main></body></html>`;
+
+  const handler = createDocsCheckHandler({
+    lookup: async () => [{address: '93.184.216.34'}],
+    fetch: async (url) => {
+      if (url === 'https://docs.vague.example/quickstart') return fakeResponse(vagueHtml);
+      if (url === 'https://docs.vague.example/robots.txt') return fakeResponse('User-agent: *\nAllow: /\nSitemap: https://docs.vague.example/sitemap.xml\n', {contentType: 'text/plain'});
+      if (url === 'https://docs.vague.example/sitemap.xml') return fakeResponse('<urlset><url><loc>https://docs.vague.example/quickstart</loc></url></urlset>', {contentType: 'application/xml'});
+      return fakeResponse('Not found', {status: 404, contentType: 'text/plain'});
+    },
+  });
+
+  const res = mockRes();
+  await handler(mockReq({url: 'https://docs.vague.example/quickstart'}), res);
+  assert.equal(res.statusCode, 200);
+  const data = res.json();
+  const firstTaskCat = data.categories.find(c => c.id === 'first-task');
+  assert.equal(firstTaskCat.checks.find(c => c.id === 'task-recovery').points, 0);
+  assert.ok(data.score <= 79, `Expected unexplained credential to cap score at 79, got ${data.score}`);
+  assert.equal(data.fixes[0].id, 'task-setup');
+  assert.equal(data.fixes[0].capped, true);
+  assert.equal(data.fixes[0].capLimit, 79);
 });

@@ -33,9 +33,11 @@
     title: 'Quickstart — Acme Cloud Docs',
     platform: 'Next.js',
     checkedAt: '2026-12-10T18:00:00.000Z',
-    score: 54,
-    grade: 'Needs work',
-    verdict: 'Agents face high friction (54/100). Biggest gaps: llms.txt index (-14), clean markdown per page (-12), llms-full.txt bundle (-5).',
+    score: 65,
+    rawScore: 65,
+    scoreCap: {limit: 79, checkId: 'task-result', title: 'No expected result score cap (max 79)', applied: false},
+    grade: 'Usable with friction',
+    verdict: 'Usable by coding agents (65/100), held back mainly by observable success result (-10), specific error recovery (-8), low-noise markup & token efficiency (-5).',
     blocked: false,
     agentLinkHeaders: [],
     metrics: {
@@ -48,25 +50,176 @@
       markdownTokens: 0,
       tokenSavingsPct: 0,
       checksPassed: 8,
-      checksWarned: 3,
-      checksFailed: 4,
+      checksWarned: 5,
+      checksFailed: 3,
       codeBlockCount: 4,
       headingCount: 8,
       llmsLinkCount: 0,
     },
     categories: [
       {
-        id: 'discovery',
-        title: 'Discovery & agent index',
-        score: 6,
+        id: 'first-task',
+        title: 'First real task',
+        score: 22,
+        maxScore: 40,
+        checks: [
+          {
+            id: 'task-setup',
+            title: 'Setup & credential prerequisites',
+            status: 'pass',
+            points: 8,
+            maxPoints: 8,
+            evidence: 'Explains setup and where to obtain required credentials on /quickstart: "Create an API key in the Acme Cloud dashboard under Settings -> API Keys."',
+            why: 'Developers and agents need exact prerequisites and where to obtain any required key before running code.',
+            intel: [
+              {label: 'Pages inspected', value: '/quickstart'},
+              {label: 'Install / prerequisite', value: '/quickstart: npm install @acme-cloud/sdk', kind: 'code'},
+              {label: 'Where to obtain it', value: '/quickstart: Create an API key in the Acme Cloud dashboard under Settings -> API Keys.'},
+            ],
+          },
+          {
+            id: 'task-action',
+            title: 'Real product action',
+            status: 'pass',
+            points: 14,
+            maxPoints: 14,
+            evidence: 'Found a concrete SDK call on /quickstart: "const res = await client.deployments.create({ project: \'demo\' });".',
+            why: 'Installing a package, importing it, or exporting an env var does not demonstrate using the product.',
+            intel: [
+              {label: 'Pages inspected', value: '/quickstart'},
+              {label: 'Detected product action', value: 'SDK call on /quickstart'},
+              {label: 'Cited snippet', value: "const res = await client.deployments.create({ project: 'demo' });", kind: 'code'},
+            ],
+          },
+          {
+            id: 'task-result',
+            title: 'Observable success result',
+            status: 'fail',
+            points: 0,
+            maxPoints: 10,
+            evidence: 'Action on /quickstart has no expected response body, terminal output, or created file on /quickstart (caps score at 79).',
+            why: 'Without an expected response or output, neither a developer nor an agent can tell whether the task succeeded.',
+            intel: [
+              {label: 'Pages inspected', value: '/quickstart'},
+              {label: 'Expected outcome', value: 'None found — caps score at 79'},
+            ],
+          },
+          {
+            id: 'task-recovery',
+            title: 'Specific error recovery',
+            status: 'fail',
+            points: 0,
+            maxPoints: 8,
+            evidence: 'No concrete error + specific fix found on /quickstart (generic advice like "check your configuration" earns 0).',
+            why: 'Name at least one likely failure (e.g. 401/403/429) and the exact permission, header, or command that resolves it.',
+            intel: [
+              {label: 'Pages inspected', value: '/quickstart'},
+              {label: 'Error + specific fix', value: 'None found (vague advice earns 0)'},
+            ],
+          },
+        ],
+      },
+      {
+        id: 'markdown',
+        title: 'Readable content & low-noise HTML',
+        score: 16,
         maxScore: 25,
         checks: [
+          {
+            id: 'ssr-content',
+            title: 'Server-rendered content (no JS/WAF wall)',
+            status: 'pass',
+            points: 11,
+            maxPoints: 11,
+            evidence: 'Readable without JavaScript (13 KB of main text, ~3,225 tokens).',
+            why: 'Most agent fetchers do not execute client-side JavaScript.',
+          },
+          {
+            id: 'signal-noise',
+            title: 'Low-noise markup & token efficiency',
+            status: 'warn',
+            points: 5,
+            maxPoints: 10,
+            evidence: 'Only 7% readable text (180 KB raw HTML, 48% scripts); ~46,080 raw tokens for ~3,225 text tokens.',
+            why: 'Heavy JS bundles and hydration blobs burn context window on every page fetch.',
+            intel: [
+              {label: 'Raw response size', value: '180 KB (~46,080 tokens)'},
+              {label: 'Readable text', value: '13 KB (7% of HTML)'},
+              {label: 'Inline <script> bytes', value: '86 KB (48%)'},
+            ],
+          },
+          {
+            id: 'markdown-version',
+            title: 'Clean Markdown per page',
+            status: 'warn',
+            points: 0,
+            maxPoints: 4,
+            evidence: 'No Markdown via Accept: text/markdown, <link rel="alternate" type="text/markdown">, or .md URL.',
+            why: 'Optional when HTML is already clean, but cuts token waste on heavy doc sites.',
+            intel: [
+              {label: 'Accept: text/markdown', value: 'Returns HTML'},
+              {label: '<link rel="alternate">', value: 'Not declared'},
+              {label: '.md / index.md route', value: 'Not found'},
+            ],
+          },
+        ],
+      },
+      {
+        id: 'structure',
+        title: 'Page structure & stable URLs',
+        score: 20,
+        maxScore: 20,
+        checks: [
+          {
+            id: 'semantic-landmarks',
+            title: 'Semantic structure & heading hierarchy',
+            status: 'pass',
+            points: 7,
+            maxPoints: 7,
+            evidence: 'Uses <main>, 1 H1, and 7 H2/H3 sections.',
+            why: 'Semantic landmarks let HTML-to-Markdown converters isolate docs from nav chrome.',
+          },
+          {
+            id: 'section-anchors',
+            title: 'Deep-linkable section anchors',
+            status: 'pass',
+            points: 7,
+            maxPoints: 7,
+            evidence: '7 of 7 H2/H3 headings have stable #id anchors.',
+            why: 'Stable heading IDs let agents cite and return to exact sections.',
+          },
+          {
+            id: 'stable-urls',
+            title: 'Stable URLs, canonical & sitemap',
+            status: 'pass',
+            points: 6,
+            maxPoints: 6,
+            evidence: 'Clean path URL, canonical tag, page metadata, and valid /sitemap.xml.',
+            why: 'Stable URLs and sitemaps prevent broken citations and duplicate-page confusion.',
+          },
+        ],
+      },
+      {
+        id: 'discovery',
+        title: 'Discovery & agent index',
+        score: 5,
+        maxScore: 10,
+        checks: [
+          {
+            id: 'robots-crawlers',
+            title: 'Crawler access (robots.txt)',
+            status: 'pass',
+            points: 5,
+            maxPoints: 5,
+            evidence: 'robots.txt allows doc crawlers and lists 1 sitemap(s).',
+            why: 'Explicitly open robots.txt lets search and agent indexers fetch docs cleanly.',
+          },
           {
             id: 'llms-txt',
             title: 'llms.txt index',
             status: 'fail',
             points: 0,
-            maxPoints: 14,
+            maxPoints: 4,
             evidence: '/llms.txt returned HTTP 200 with HTML instead of plain text (soft 404).',
             why: 'Soft-404 HTML traps agents into stuffing an error page or app shell into context.',
             intel: [
@@ -79,177 +232,82 @@
             title: 'llms-full.txt bundle',
             status: 'warn',
             points: 0,
-            maxPoints: 5,
+            maxPoints: 1,
             evidence: 'No /llms-full.txt found.',
-            why: 'Optional if per-page Markdown exists, but valuable for small-to-medium doc sets.',
-          },
-          {
-            id: 'robots-crawlers',
-            title: 'Crawler access (robots.txt)',
-            status: 'pass',
-            points: 6,
-            maxPoints: 6,
-            evidence: 'robots.txt allows doc crawlers and lists 1 sitemap(s).',
-            why: 'Explicitly open robots.txt lets search and agent indexers fetch docs cleanly.',
-          },
-        ],
-      },
-      {
-        id: 'markdown',
-        title: 'Clean Markdown & HTML noise',
-        score: 10,
-        maxScore: 25,
-        checks: [
-          {
-            id: 'markdown-version',
-            title: 'Clean Markdown per page',
-            status: 'fail',
-            points: 0,
-            maxPoints: 12,
-            evidence: 'No Markdown via Accept: text/markdown, <link rel="alternate" type="text/markdown">, or .md URL.',
-            why: 'Coding agents waste thousands of tokens scraping raw HTML when Markdown is missing.',
-            intel: [
-              {label: 'Accept: text/markdown', value: 'Returns HTML'},
-              {label: '<link rel="alternate">', value: 'Not declared'},
-              {label: '.md / index.md route', value: 'Not found'},
-            ],
-          },
-          {
-            id: 'ssr-content',
-            title: 'Server-rendered content (no JS/WAF wall)',
-            status: 'pass',
-            points: 7,
-            maxPoints: 7,
-            evidence: 'Readable without JavaScript (13 KB of main text, ~3,225 tokens).',
-            why: 'Most agent fetchers do not execute client-side JavaScript.',
-          },
-          {
-            id: 'signal-noise',
-            title: 'Low-noise markup & token efficiency',
-            status: 'warn',
-            points: 3,
-            maxPoints: 6,
-            evidence: 'Only 7% readable text (180 KB raw HTML, 48% scripts); ~46,080 raw tokens for ~3,225 text tokens.',
-            why: 'Heavy JS bundles and hydration blobs burn context window on every page fetch.',
-            intel: [
-              {label: 'Raw response size', value: '180 KB (~46,080 tokens)'},
-              {label: 'Readable text', value: '13 KB (7% of HTML)'},
-              {label: 'Inline <script> bytes', value: '86 KB (48%)'},
-            ],
-          },
-        ],
-      },
-      {
-        id: 'quickstart',
-        title: 'Copy-paste quickstart & code',
-        score: 20,
-        maxScore: 20,
-        checks: [
-          {
-            id: 'code-examples',
-            title: 'Copy-paste code blocks',
-            status: 'pass',
-            points: 8,
-            maxPoints: 8,
-            evidence: 'Found 4 code blocks directly on the page.',
-            why: 'Agents produce far fewer hallucinations when concrete code snippets are in front of them.',
-          },
-          {
-            id: 'copy-paste-commands',
-            title: 'Install & runnable call path',
-            status: 'pass',
-            points: 7,
-            maxPoints: 7,
-            evidence: 'Detected both setup/install commands (1) and usage/API calls (2).',
-            why: 'An end-to-end install + first call lets agents bootstrap a working integration on the first try.',
-          },
-          {
-            id: 'language-tags',
-            title: 'Code block language hints',
-            status: 'pass',
-            points: 5,
-            maxPoints: 5,
-            evidence: '4 of 4 code blocks declare a language.',
-            why: 'Explicit language tags stop agents from mixing up shell commands, JSON, and SDK code.',
-          },
-        ],
-      },
-      {
-        id: 'structure',
-        title: 'Page structure & stable URLs',
-        score: 15,
-        maxScore: 15,
-        checks: [
-          {
-            id: 'semantic-landmarks',
-            title: 'Semantic structure & heading hierarchy',
-            status: 'pass',
-            points: 5,
-            maxPoints: 5,
-            evidence: 'Uses <main>, 1 H1, and 7 H2/H3 sections.',
-            why: 'Semantic landmarks let HTML-to-Markdown converters isolate docs from nav chrome.',
-          },
-          {
-            id: 'section-anchors',
-            title: 'Deep-linkable section anchors',
-            status: 'pass',
-            points: 5,
-            maxPoints: 5,
-            evidence: '7 of 7 H2/H3 headings have stable #id anchors.',
-            why: 'Stable heading IDs let agents cite and return to exact sections.',
-          },
-          {
-            id: 'stable-urls',
-            title: 'Stable URLs, canonical & sitemap',
-            status: 'pass',
-            points: 5,
-            maxPoints: 5,
-            evidence: 'Clean path URL, canonical tag, page metadata, and valid /sitemap.xml.',
-            why: 'Stable URLs and sitemaps prevent broken citations and duplicate-page confusion.',
+            why: 'Optional bonus for small-to-medium doc sets.',
           },
         ],
       },
       {
         id: 'extras',
         title: 'Agent extras (MCP, OpenAPI, rules)',
-        score: 3,
-        maxScore: 15,
+        score: 2,
+        maxScore: 5,
         checks: [
           {
             id: 'openapi-spec',
             title: 'OpenAPI / machine-readable spec',
-            status: 'fail',
-            points: 0,
-            maxPoints: 5,
-            evidence: 'No /openapi.json, /openapi.yaml, or OpenAPI spec link found.',
-            why: 'If you offer an API, a machine-readable spec eliminates parameter and auth guesswork.',
+            status: 'warn',
+            points: 1,
+            maxPoints: 2,
+            evidence: 'OpenAPI/Swagger spec is referenced in the docs, though not at /openapi.json or /openapi.yaml.',
+            why: 'Exposing the spec at a predictable URL (and linking it in llms.txt) makes it auto-discoverable.',
           },
           {
             id: 'mcp-support',
             title: 'MCP server or docs endpoint',
-            status: 'fail',
+            status: 'warn',
             points: 0,
-            maxPoints: 5,
+            maxPoints: 2,
             evidence: 'No /.well-known/mcp.json or MCP server documentation found.',
-            why: 'Publishing a read-only docs MCP server gives coding agents direct search without scraping.',
+            why: 'Optional bonus — a read-only docs MCP server gives agents direct search.',
           },
           {
             id: 'agent-files-repo',
             title: 'AGENTS.md / agent rules & public repo',
-            status: 'warn',
-            points: 3,
-            maxPoints: 5,
-            evidence: 'Links to a public GitHub repo (github.com/acme-cloud/sdk), but no AGENTS.md or agent rules found.',
-            why: 'Pairing a public repo with an AGENTS.md or skill file helps coding agents avoid common pitfalls.',
+            status: 'pass',
+            points: 1,
+            maxPoints: 1,
+            evidence: 'Links to a public GitHub repo (github.com/acme-cloud/sdk).',
+            why: 'Agent rule files and public example repos help coding agents avoid common pitfalls.',
           },
         ],
       },
     ],
     fixes: [
       {
-        id: 'llms-txt',
+        id: 'task-result',
         impact: 'high',
-        potentialPoints: 14,
+        potentialPoints: 10,
+        capped: true,
+        capLimit: 79,
+        category: 'First real task',
+        title: 'Show the exact expected result for the first task',
+        detail: 'Include the JSON response body, terminal output, or created file path produced by that action so a developer or agent can tell whether it worked (missing output caps the score at 79).',
+        evidence: 'Action on /quickstart has no expected response body, terminal output, or created file on /quickstart (caps score at 79).',
+      },
+      {
+        id: 'task-recovery',
+        impact: 'medium',
+        potentialPoints: 8,
+        category: 'First real task',
+        title: 'Add a concrete error and specific fix for the first task',
+        detail: 'Name a likely failure (for example HTTP 401, 403, or 429) and the exact permission, header, or command that fixes it — generic advice like "check your configuration" earns zero points.',
+        evidence: 'No concrete error + specific fix found on /quickstart (generic advice like "check your configuration" earns 0).',
+      },
+      {
+        id: 'signal-noise',
+        impact: 'medium',
+        potentialPoints: 5,
+        category: 'Readable content & low-noise HTML',
+        title: 'Trim HTML and hydration payload bloat',
+        detail: 'Keep inline script/hydration JSON out of docs pages or serve a Markdown route so agents do not burn thousands of tokens on layout chrome.',
+        evidence: 'Only 7% readable text (180 KB raw HTML, 48% scripts); ~46,080 raw tokens for ~3,225 text tokens.',
+      },
+      {
+        id: 'llms-txt',
+        impact: 'low',
+        potentialPoints: 4,
         category: 'Discovery & agent index',
         title: 'Publish a real /llms.txt index at the docs root',
         detail: 'Return plain text/markdown (never a 200 HTML soft-404) with an H1 name, a one-line summary, and grouped markdown links to your quickstart, core guides, and API reference.',
@@ -258,39 +316,12 @@
       },
       {
         id: 'markdown-version',
-        impact: 'high',
-        potentialPoints: 12,
-        category: 'Clean Markdown & HTML noise',
+        impact: 'low',
+        potentialPoints: 4,
+        category: 'Readable content & low-noise HTML',
         title: 'Serve clean Markdown for every docs page',
         detail: 'Support Accept: text/markdown content negotiation or a .md sibling URL for each page, and advertise it with <link rel="alternate" type="text/markdown" href="..."> so agents skip HTML chrome.',
         evidence: 'No Markdown via Accept: text/markdown, <link rel="alternate" type="text/markdown">, or .md URL.',
-      },
-      {
-        id: 'openapi-spec',
-        impact: 'low',
-        potentialPoints: 5,
-        category: 'Agent extras (MCP, OpenAPI, rules)',
-        title: 'Expose an OpenAPI spec at /openapi.json or /openapi.yaml',
-        detail: 'Publish your OpenAPI schema at a stable URL and link it from /llms.txt so agents generate exact API payloads.',
-        evidence: 'No /openapi.json, /openapi.yaml, or OpenAPI spec link found.',
-      },
-      {
-        id: 'mcp-support',
-        impact: 'low',
-        potentialPoints: 5,
-        category: 'Agent extras (MCP, OpenAPI, rules)',
-        title: 'Add a read-only docs MCP server (or document it clearly)',
-        detail: 'A hosted docs MCP endpoint lets Cursor and Claude Code search your docs directly inside the editor.',
-        evidence: 'No /.well-known/mcp.json or MCP server documentation found.',
-      },
-      {
-        id: 'signal-noise',
-        impact: 'medium',
-        potentialPoints: 3,
-        category: 'Clean Markdown & HTML noise',
-        title: 'Trim HTML and hydration payload bloat',
-        detail: 'Keep inline script/hydration JSON out of docs pages or serve a Markdown route so agents do not burn thousands of tokens on layout chrome.',
-        evidence: 'Only 7% readable text (180 KB raw HTML, 48% scripts); ~46,080 raw tokens for ~3,225 text tokens.',
       },
     ],
     probed: [
@@ -337,7 +368,7 @@
 
   function scoreTone(score, blocked) {
     if (blocked || score < 40) return 'bad';
-    if (score >= 80) return 'good';
+    if (score >= 85) return 'good';
     return 'warn';
   }
 
@@ -502,6 +533,7 @@
         const boxId = `fix-item-${idx}`;
         const isDone = checkedFixes.has(fix.id);
         const checked = isDone ? ' checked' : '';
+        const capBadge = fix.capped ? `<span class="pill fail">Caps at ${Number(fix.capLimit)}</span>` : '';
         const ptsBadge = fix.potentialPoints ? `<span class="pts-gain">+${fix.potentialPoints} pts</span>` : '';
         const snippet = fix.snippet ? `<pre class="fix-snippet"><code>${esc(fix.snippet)}</code></pre>` : '';
         return `<li class="fix-row${isDone ? ' is-done' : ''}">
@@ -512,7 +544,7 @@
             <p class="check-why">Observed: ${esc(fix.evidence)}</p>
             ${snippet}
           </div>
-          <div class="fix-badges">${ptsBadge}</div>
+          <div class="fix-badges">${capBadge}${ptsBadge}</div>
         </li>`;
       })
       .join('');
@@ -606,8 +638,9 @@
       const contextSub = m.markdownTokens && m.tokenSavingsPct
         ? `Est. agent read cost · Markdown saves ${m.tokenSavingsPct}%`
         : 'Est. tokens an agent reads (this check uses 0 AI tokens)';
+      const totalChecks = Number(m.checksPassed || 0) + Number(m.checksWarned || 0) + Number(m.checksFailed || 0);
       strip.innerHTML = `
-        <div class="metric-box"><span class="metric-label">Checks</span><span class="metric-value">${m.checksPassed} pass · ${m.checksWarned} warn · ${m.checksFailed} fail</span><span class="metric-sub">15 deterministic checks</span></div>
+        <div class="metric-box"><span class="metric-label">Checks</span><span class="metric-value">${m.checksPassed} pass · ${m.checksWarned} warn · ${m.checksFailed} fail</span><span class="metric-sub">${totalChecks} deterministic checks</span></div>
         <div class="metric-box"><span class="metric-label">HTML signal</span><span class="metric-value">${m.signalRatio}% text (${formatBytes(m.textBytes)})</span><span class="metric-sub">of ${formatBytes(m.rawBytes)} raw response</span></div>
         <div class="metric-box"><span class="metric-label">Agent context cost</span><span class="metric-value">${contextMain}</span><span class="metric-sub">${contextSub}</span></div>
         <div class="metric-box"><span class="metric-label">Code &amp; index</span><span class="metric-value">${m.codeBlockCount} snippets · ${m.llmsLinkCount} llms links</span><span class="metric-sub">${m.headingCount || 0} headings parsed</span></div>

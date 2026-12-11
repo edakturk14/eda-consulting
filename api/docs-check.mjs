@@ -447,6 +447,16 @@ function analyzeHtml(html, baseUrl) {
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|noscript|svg|template)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
   const fullVisibleText = stripTags(fullCleaned);
+  const proseText = decodeEntities(
+    fullCleaned
+      .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi, '\n')
+      .replace(/<\/?(?:p|div|li|h[1-6]|tr|section|article|br|blockquote|dt|dd)\b[^>]*>/gi, '\n')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .split(/\r?\n/)
+    .map(l => l.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
 
   const noscriptMatches = [...raw.matchAll(/<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi)].map(m => stripTags(m[1]));
   const hasJsWallNoscript = noscriptMatches.some(t => /enable javascript|javascript is required|requires javascript|turn on javascript/i.test(t));
@@ -504,6 +514,7 @@ function analyzeHtml(html, baseUrl) {
     textBytes,
     visibleText,
     fullVisibleText,
+    proseText,
     scriptBytes,
     hydrationBytes,
     title,
@@ -717,6 +728,201 @@ function classifyCodeCommands(codeBlocks) {
     installSamples,
     usageSamples,
     previews,
+  };
+}
+
+function analyzeFirstTask(sources) {
+  const installLineRe = /\b(?:npm\s+(?:install|i|add)|pnpm\s+(?:add|install)|yarn\s+add|bun\s+(?:add|install)|pip3?\s+install|uv\s+(?:add|pip\s+install)|brew\s+install|cargo\s+add|go\s+(?:get|install)|gem\s+install|composer\s+require|docker\s+pull|git\s+clone|curl\b[^|\n]*\|\s*(?:ba)?sh)\b/i;
+  const prereqProseRe = /\b(?:prerequisites?|requirements?|before\s+you\s+(?:begin|start)|node(?:\.js)?\s+\d+|python\s+3\.\d+|go\s+1\.\d+|rust\s+1\.\d+|install\s+the\s+(?:sdk|cli|package|library))\b/i;
+  const credentialNeedRe = /(?:\b(?:export|set)\s+[A-Z0-9_]*(?:API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SECRET_KEY|CLIENT_SECRET|BEARER_TOKEN|TOKEN|KEY)=|\bAuthorization:\s*Bearer\b|\bx-api-key\b|\bapi[_-]?key\s*[:=]|\b(?:YOUR_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|[A-Z][A-Z0-9_]+_(?:API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SECRET_KEY|CLIENT_SECRET))\b|\bsk-[a-zA-Z0-9*._-]{4,})/;
+  const credNounRe = /\b(?:api[\s_-]?key|access[\s_-]?token|auth[\s_-]?token|bearer\s+token|secret[\s_-]?key|credentials?|tokens?|keys?)\b/i;
+  const credSourceRe = /\b(?:dashboard|console|settings|portal|account|developer\s+portal|api\s+keys?\s+(?:page|tab|section)|sign\s+up|billing|generate|create\s+(?:a|an|your|one)\b|obtain|get\s+(?:a|an|your)\b|copy\s+(?:a|an|your)\b|issue\s+(?:a|an|your)\b|mint\b|https?:\/\/[^\s)]*(?:keys?|tokens?|settings|console|dashboard|portal|account))\b/i;
+
+  const nonActionBlockLangRe = /^(?:json|jsonc|yaml|yml|xml|toml|ini|env|dotenv|text|txt|plaintext|plain|output|log)$/;
+  const setupOnlyLineRe = /^(?:(?:\$\s*)?(?:npm\s+(?:install|i|add|init|ci)|pnpm\s+(?:add|install|init)|yarn\s+(?:add|install|init)|bun\s+(?:add|install|init)|pip3?\s+install|uv\s+(?:add|pip\s+install|venv)|brew\s+install|cargo\s+add|go\s+(?:get|install|mod\s+init)|gem\s+install|composer\s+require|docker\s+pull|git\s+clone|export\s+[A-Z0-9_]+=|set\s+[A-Z0-9_]+=|\$env:[A-Z0-9_]+=|[A-Z][A-Z0-9_]{2,}=\S*|cd\b|mkdir\b|ls\b|pwd\b|cat\b|echo\b|source\b|touch\b|cp\b|mv\b|rm\b|chmod\b|which\b|node\s+-v\b|python3?\s+--version\b)|import\s+|from\s+[a-zA-Z0-9_.]+\s+import\s+|(?:const|let|var)\s+[^=]+=\s*require\s*\(|using\s+[A-Za-z0-9_.]+;|use\s+[A-Za-z0-9_:]+;|#include\b)/i;
+  const bareClientInitRe = /^(?:(?:const|let|var|final)\s+)?[a-zA-Z_$][\w$]*\s*=\s*(?:new\s+[A-Z][\w$.]*\s*\(|(?:createClient|init|configure)\s*\(|[A-Z][\w$]*\s*\()[^;]*;?\s*$/;
+  const httpActionRe = /(?:\bcurl\s+(?![^\n]*\|\s*(?:ba)?sh\b)[^\n]*(?:https?:\/\/|-X\s*(?:GET|POST|PUT|PATCH|DELETE)|--request\b|--url\b)|\b(?:fetch|axios\.(?:get|post|put|patch|delete)|requests\.(?:get|post|put|patch|delete)|httpx\.(?:get|post|put|patch|delete)|http\.(?:Get|Post))\s*\(|^(?:GET|POST|PUT|PATCH|DELETE)\s+\/\S+)/i;
+  const sdkCallRe = /\b([a-zA-Z_$][\w$]*(?:\(\))?(?:\.[a-zA-Z_$][\w$]*){1,4})\s*\(/g;
+  const nonActionMethods = new Set([
+    'log', 'warn', 'error', 'info', 'debug', 'dir', 'table', 'stringify', 'parse',
+    'keys', 'values', 'entries', 'map', 'filter', 'forEach', 'reduce', 'push', 'pop',
+    'join', 'split', 'trim', 'slice', 'replace', 'match', 'test', 'toString', 'valueOf',
+    'resolve', 'reject', 'all', 'race', 'config', 'getenv', 'setdefault', 'print',
+    'format', 'loads', 'dumps', 'exit', 'require', 'init', 'createClient', 'configure',
+  ]);
+  const shellLangRe = /^(?:bash|sh|shell|zsh|fish|console|terminal|powershell|ps1|cmd|)$/;
+  const nonProductBinaries = new Set([
+    'npm', 'pnpm', 'yarn', 'bun', 'pip', 'pip3', 'uv', 'brew', 'cargo', 'go', 'gem',
+    'composer', 'apt', 'apt-get', 'yum', 'dnf', 'pacman', 'apk', 'conda', 'poetry',
+    'pyenv', 'nvm', 'rustup', 'export', 'set', 'unset', 'cd', 'mkdir', 'ls', 'pwd',
+    'cat', 'echo', 'source', 'touch', 'cp', 'mv', 'rm', 'chmod', 'chown', 'which',
+    'env', 'git', 'node', 'python', 'python3', 'ruby', 'java', 'javac', 'gcc', 'make',
+    'cmake', 'sudo', 'curl', 'wget', 'true', 'false', 'test', 'if', 'then', 'fi', 'for',
+    'while', 'do', 'done', 'return', 'const', 'let', 'var', 'function', 'import', 'from',
+    'class', 'def', 'async', 'await', 'http', 'https',
+  ]);
+
+  const configJsonRe = /"(?:dependencies|devDependencies|peerDependencies|compilerOptions|scripts|eslintConfig)"\s*:/;
+  const responseJsonFieldRe = /"(?:id|status|ok|data|result|results|content|choices|message|messages|output|object|url|created|created_at|items|projects|deployments|usage|model|text|name|answer|response)"\s*:/i;
+  const httpSuccessRe = /HTTP\/[12](?:\.\d)?\s+2\d\d\b|\b20[014]\s+(?:OK|Created|No Content)\b/i;
+  const terminalSuccessRe = /(?:^|\n)\s*(?:[✓✔✅]|Deployed\s+to\s+https?:\/\/|Listening\s+on\s+https?:\/\/|Server\s+running\s+(?:at|on)\s+https?:\/\/|Created\s+(?:file\s+|project\s+|deployment\s+|`?\.?\/)?\S+|Saved\s+(?:to\s+)?\S+|Output:|Response:|Result:|Done\s+in\s+\d)/im;
+  const proseOutputRe = /\b(?:expected\s+output|example\s+response|sample\s+response|returns?\s+(?:a\s+)?(?:200|201|json|response)|you\s+should\s+see|creates?\s+(?:a\s+file\s+|the\s+file\s+)?[`"']?(?:\.?\/)?[\w.-]+\.(?:json|yaml|yml|md|txt|html|js|ts|env|csv|log)[`"']?)\b/i;
+
+  const concreteErrorRe = /(?:\b(?:400|401|403|404|409|422|429|500|502|503|504)\b|\b(?:ECONNREFUSED|ENOENT|EACCES|ETIMEDOUT|EADDRINUSE|MODULE_NOT_FOUND|ERR_[A-Z0-9_]+|RateLimitError|AuthenticationError|PermissionDenied|InvalidAPIKey|NotFoundError|BadRequestError|Unauthorized|Forbidden|invalid_api_key|insufficient_quota|rate_limit_exceeded|command\s+not\s+found|CORS\s+error)\b)/;
+  const errorContextRe = /\b(?:error|status|http|returns?|get|receive|response|fail|unauthorized|forbidden|denied|rate\s*limit|not\s+found|timeout|exception|troubleshoot|fix|if\s+you\s+(?:get|see|hit|encounter))\b/i;
+  const specificFixRe = /(?:\b(?:grant|give|add|assign|enable|attach)\b[^.\n]{0,80}\b(?:permission|scope|role|header|key|token|access|flag|policy)\b|`[a-zA-Z0-9_.:/-]{3,}`|\b(?:regenerate|rotate|revoke|recreate)\b[^.\n]{0,40}\b(?:key|token|secret)\b|\b(?:set|export|pass|include|send)\b[^.\n]{0,60}\b(?:[A-Z][A-Z0-9_]{2,}|Authorization|Bearer|x-api-key|header|--[a-z0-9-]+)\b|\b(?:run|execute)\s+[`"']?[a-z][a-z0-9_-]+\s+[a-z0-9_.-]+|\b(?:exponential\s+backoff|retry[- ]after|wait\s+\d+\s*(?:s|sec|seconds|ms|min|minutes))\b|\b(?:switch|change|update)\b[^.\n]{0,50}\b(?:endpoint|base\s*url|region|port|version|model)\b)/i;
+  const vagueOnlyRe = /\b(?:check\s+your\s+(?:configuration|config|settings|setup)|verify\s+your\s+(?:configuration|config|settings|setup)|contact\s+support|try\s+again\s+later|see\s+(?:the\s+)?documentation)\b/i;
+
+  let installMatch = null;
+  let prereqMatch = null;
+  let credentialNeed = null;
+  let credentialSource = null;
+  let actionMatch = null;
+  let resultMatch = null;
+  let recoveryMatch = null;
+
+  for (const src of sources) {
+    const pagePath = src.path || src.url;
+    const blocks = src.codeBlocks || [];
+    const text = String(src.text || '').replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, '\n');
+    const sentences = text.split(/(?<=[.!?])\s+|\r?\n+/).map(s => s.trim()).filter(s => s.length >= 12);
+
+    // 1. Setup: install commands, prerequisites, credentials & where to obtain them
+    for (const block of blocks) {
+      const lines = block.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      for (const line of lines) {
+        if (!installMatch && installLineRe.test(line)) {
+          installMatch = {page: src.url, path: pagePath, snippet: line.slice(0, 120)};
+        }
+        if (!credentialNeed && credentialNeedRe.test(line)) {
+          credentialNeed = {page: src.url, path: pagePath, snippet: line.slice(0, 120)};
+        }
+      }
+    }
+    for (const sentence of sentences) {
+      if (!prereqMatch && prereqProseRe.test(sentence)) {
+        prereqMatch = {page: src.url, path: pagePath, snippet: sentence.slice(0, 140)};
+      }
+      if (!credentialNeed && credentialNeedRe.test(sentence)) {
+        credentialNeed = {page: src.url, path: pagePath, snippet: sentence.slice(0, 140)};
+      }
+      if (!credentialSource && credNounRe.test(sentence) && credSourceRe.test(sentence)) {
+        credentialSource = {page: src.url, path: pagePath, snippet: sentence.slice(0, 150)};
+      }
+    }
+
+    // 2. Real product action (strictly excluding install, import, env var, bare client init)
+    if (!actionMatch) {
+      for (const block of blocks) {
+        const lang = (block.language || block.rawLanguage || '').toLowerCase();
+        const trimmed = block.text.trim();
+        if (nonActionBlockLangRe.test(lang)) continue;
+        if (/^[\[{]/.test(trimmed) || /^HTTP\/[12]/i.test(trimmed)) continue;
+
+        const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        for (const line of lines) {
+          if (/^(?:\/\/|#|\/\*|\*|--|<!--)/.test(line)) continue;
+          if (setupOnlyLineRe.test(line) || bareClientInitRe.test(line)) continue;
+
+          if (httpActionRe.test(line)) {
+            actionMatch = {kind: 'API request', page: src.url, path: pagePath, snippet: line.slice(0, 120)};
+            break;
+          }
+
+          sdkCallRe.lastIndex = 0;
+          let m;
+          while ((m = sdkCallRe.exec(line)) !== null) {
+            const chain = m[1];
+            const parts = chain.split('.');
+            const root = parts[0];
+            const method = parts[parts.length - 1];
+            if (/^(?:console|process|os|sys|json|JSON|Math|Object|Array|Promise|String|Number|Date|Buffer|fs|path|dotenv|env)$/i.test(root)) continue;
+            if (nonActionMethods.has(method)) continue;
+            if (method === 'get' && parts.length < 3 && !/^(?:axios|requests|httpx|http)$/i.test(root)) continue;
+            actionMatch = {kind: 'SDK call', page: src.url, path: pagePath, snippet: line.slice(0, 120)};
+            break;
+          }
+          if (actionMatch) break;
+
+          if (shellLangRe.test(lang)) {
+            const cleaned = line.replace(/^\$\s*/, '');
+            const cliMatch = cleaned.match(/^(?:(?:npx|uvx|bunx|docker\s+run)\s+\S+|[a-z][a-z0-9_-]{1,24})\s+(?:[a-z][a-z0-9_.:/-]*|--[a-z0-9-]+)/);
+            if (cliMatch) {
+              const firstWord = cleaned.split(/\s+/)[0].toLowerCase();
+              if (!nonProductBinaries.has(firstWord)) {
+                actionMatch = {kind: 'CLI command', page: src.url, path: pagePath, snippet: cleaned.slice(0, 120)};
+                break;
+              }
+            }
+          }
+        }
+        if (actionMatch) break;
+      }
+    }
+
+    // 3. Observable success result (response body, terminal output, or created file)
+    if (!resultMatch) {
+      const pageMentionsOutput = proseOutputRe.test(text);
+      for (const block of blocks) {
+        const lang = (block.language || block.rawLanguage || '').toLowerCase();
+        const trimmed = block.text.trim();
+        const firstLine = trimmed.split(/\r?\n/).map(l => l.trim()).find(Boolean) || '';
+        const isJsonOrHttp = /^[\[{]/.test(trimmed) || /^HTTP\/[12]/i.test(trimmed) || /^(?:json|jsonc|http)$/.test(lang);
+        if (isJsonOrHttp && !configJsonRe.test(trimmed) && (responseJsonFieldRe.test(trimmed) || httpSuccessRe.test(trimmed))) {
+          resultMatch = {kind: 'response body', page: src.url, path: pagePath, snippet: trimmed.replace(/\s+/g, ' ').slice(0, 120)};
+          break;
+        }
+        if (terminalSuccessRe.test(trimmed) && !installLineRe.test(firstLine) && !httpActionRe.test(firstLine)) {
+          const hit = trimmed.split(/\r?\n/).map(l => l.trim()).find(l => terminalSuccessRe.test(l)) || firstLine;
+          resultMatch = {kind: 'terminal output', page: src.url, path: pagePath, snippet: hit.slice(0, 120)};
+          break;
+        }
+        if (
+          pageMentionsOutput &&
+          /^(?:text|txt|plaintext|plain|output|console|log|)$/.test(lang) &&
+          !installLineRe.test(trimmed) &&
+          !httpActionRe.test(trimmed) &&
+          !/^import\s+|^from\s+\S+\s+import\s+|^export\s+[A-Z0-9_]+=/m.test(trimmed) &&
+          trimmed.length >= 12
+        ) {
+          resultMatch = {kind: 'expected output', page: src.url, path: pagePath, snippet: firstLine.slice(0, 120)};
+          break;
+        }
+      }
+      if (!resultMatch) {
+        const fileArtifact = sentences.find(s => /\b(?:creates?|writes?|generates?|outputs?)\s+(?:a\s+|the\s+)?(?:file\s+)?[`"']?(?:\.?\/)?[\w.-]+\.(?:json|yaml|yml|md|txt|html|js|ts|env|csv|log)[`"']?/i.test(s));
+        if (fileArtifact) {
+          resultMatch = {kind: 'created file', page: src.url, path: pagePath, snippet: fileArtifact.slice(0, 140)};
+        }
+      }
+    }
+
+    // 4. Specific error recovery (concrete error + specific actionable fix; reject vague-only advice)
+    if (!recoveryMatch) {
+      for (let i = 0; i < sentences.length; i++) {
+        const windowText = i + 1 < sentences.length ? `${sentences[i]} ${sentences[i + 1]}` : sentences[i];
+        if (!concreteErrorRe.test(sentences[i])) continue;
+        if (!errorContextRe.test(windowText)) continue;
+        if (specificFixRe.test(windowText)) {
+          const snippet = specificFixRe.test(sentences[i]) ? sentences[i] : windowText;
+          recoveryMatch = {page: src.url, path: pagePath, snippet: snippet.slice(0, 160)};
+          break;
+        }
+        // Explicitly ignore vague-only sentences like "Check your configuration"
+        if (vagueOnlyRe.test(windowText)) continue;
+      }
+    }
+  }
+
+  return {
+    installMatch,
+    prereqMatch,
+    credentialNeed,
+    credentialSource,
+    unexplainedCredential: Boolean(credentialNeed && !credentialSource),
+    actionMatch,
+    resultMatch: actionMatch ? resultMatch : null,
+    recoveryMatch,
   };
 }
 
@@ -1071,21 +1277,36 @@ export function createDocsCheckHandler({
 
     const mdAnalysis = validMdResponse ? analyzeMarkdown(validMdResponse.res.text, validMdResponse.res.url) : mainMdInfo;
 
-    // Optional 1-hop Quickstart discovery when entry page has no code blocks or lacks install/usage commands
+    // Optional 1-hop Quickstart discovery when entry page lacks complete first-task evidence
     let pageCodeBlocks = mdAnalysis?.codeBlocks.length ? mdAnalysis.codeBlocks : (htmlInfo?.codeBlocks || []);
-    let commandCodeBlocks = pageCodeBlocks;
     let quickstartHop = null;
-    let quickstartCommandHop = null;
+    const entryText = [
+      mainIsMarkdown ? mainRes.text : (htmlInfo?.proseText || htmlInfo?.fullVisibleText || ''),
+      !mainIsMarkdown && validMdResponse ? validMdResponse.res.text : '',
+    ].filter(Boolean).join('\n\n');
+    const firstTaskSources = [
+      {
+        url: finalUrl,
+        path: finalParsed.pathname,
+        text: entryText,
+        codeBlocks: pageCodeBlocks,
+      },
+    ];
     const entryLinks = [
       ...(htmlInfo?.links || []),
       ...(mdAnalysis?.links || []),
       ...(mainMdInfo?.links || []),
     ];
-    const initialCmdStats = pageCodeBlocks.length > 0 ? classifyCodeCommands(pageCodeBlocks) : null;
-    const needsQuickstartForCommands = Boolean(
-      initialCmdStats && (initialCmdStats.installCount === 0 || initialCmdStats.usageCount === 0),
+    const entryTaskPreview = analyzeFirstTask(firstTaskSources);
+    const needsQuickstartHop = Boolean(
+      pageCodeBlocks.length === 0 ||
+      !entryTaskPreview.actionMatch ||
+      !entryTaskPreview.resultMatch ||
+      !entryTaskPreview.recoveryMatch ||
+      entryTaskPreview.unexplainedCredential ||
+      (!entryTaskPreview.installMatch && !entryTaskPreview.prereqMatch),
     );
-    if ((pageCodeBlocks.length === 0 || needsQuickstartForCommands) && entryLinks.length > 0 && !blocked) {
+    if (needsQuickstartHop && entryLinks.length > 0 && !blocked) {
       const candidate = pickQuickstartLink(entryLinks, finalUrl);
       if (candidate) {
         const qsRes = await probeUrl(probed, `Quickstart (${candidate.label.slice(0, 32)})`, candidate.url, {
@@ -1094,9 +1315,10 @@ export function createDocsCheckHandler({
         });
         if (qsRes && qsRes.ok) {
           let qsIsHtml = isHtmlDocument(qsRes.text, qsRes.contentType);
-          let qsBlocks = qsIsHtml
-            ? analyzeHtml(qsRes.text, qsRes.url).codeBlocks
-            : analyzeMarkdown(qsRes.text, qsRes.url).codeBlocks;
+          let qsHtmlParsed = qsIsHtml ? analyzeHtml(qsRes.text, qsRes.url) : null;
+          let qsMdParsed = !qsIsHtml ? analyzeMarkdown(qsRes.text, qsRes.url) : null;
+          let qsBlocks = qsIsHtml ? qsHtmlParsed.codeBlocks : qsMdParsed.codeBlocks;
+          let qsText = qsIsHtml ? (qsHtmlParsed.proseText || qsHtmlParsed.fullVisibleText) : qsRes.text;
           let qsFinalUrl = qsRes.url;
           if (!qsIsHtml && qsBlocks.length === 0) {
             const qsHtmlRes = await probeUrl(probed, `Quickstart HTML (${candidate.label.slice(0, 26)})`, candidate.url, {
@@ -1104,31 +1326,31 @@ export function createDocsCheckHandler({
               maxBytes: 512 * 1024,
             });
             if (qsHtmlRes && qsHtmlRes.ok && isHtmlDocument(qsHtmlRes.text, qsHtmlRes.contentType)) {
-              const htmlBlocks = analyzeHtml(qsHtmlRes.text, qsHtmlRes.url).codeBlocks;
-              if (htmlBlocks.length > 0) {
-                qsBlocks = htmlBlocks;
+              const parsed = analyzeHtml(qsHtmlRes.text, qsHtmlRes.url);
+              if (parsed.codeBlocks.length > 0) {
+                qsBlocks = parsed.codeBlocks;
+                qsText = `${qsText}\n\n${parsed.proseText || parsed.fullVisibleText}`;
                 qsIsHtml = true;
                 qsFinalUrl = qsHtmlRes.url;
               }
             }
           }
-          if (qsBlocks.length > 0) {
-            if (pageCodeBlocks.length === 0) {
+          if (qsBlocks.length > 0 || qsText.trim().length > 100) {
+            if (pageCodeBlocks.length === 0 && qsBlocks.length > 0) {
               pageCodeBlocks = qsBlocks;
-              commandCodeBlocks = qsBlocks;
-              quickstartHop = {
-                url: qsFinalUrl,
-                label: candidate.label,
-                format: qsIsHtml ? 'HTML' : 'Markdown',
-              };
-            } else {
-              commandCodeBlocks = [...pageCodeBlocks, ...qsBlocks];
-              quickstartCommandHop = {
-                url: qsFinalUrl,
-                label: candidate.label,
-                format: qsIsHtml ? 'HTML' : 'Markdown',
-              };
             }
+            quickstartHop = {
+              url: qsFinalUrl,
+              path: new URL(qsFinalUrl).pathname,
+              label: candidate.label,
+              format: qsIsHtml ? 'HTML' : 'Markdown',
+            };
+            firstTaskSources.push({
+              url: qsFinalUrl,
+              path: quickstartHop.path,
+              text: qsText,
+              codeBlocks: qsBlocks,
+            });
           }
         }
       }
@@ -1170,7 +1392,7 @@ export function createDocsCheckHandler({
       ? Math.round((1 - mdBytes / mainRes.bytes) * 100)
       : 0;
 
-    // --- Category 1: Discovery & Agent Index (25 pts) ---
+    // --- Discovery & Agent Index (10 pts) ---
     const llmsCandidate = [llmsRootRes, llmsSubRes].find(r => r && r.ok && !isHtmlDocument(r.text, r.contentType) && r.text.trim().length > 40) || null;
     const llmsSoft404 = !llmsCandidate && [llmsRootRes, llmsSubRes].find(r => r && r.ok && isHtmlDocument(r.text, r.contentType));
     const llmsInfo = llmsCandidate ? analyzeMarkdown(llmsCandidate.text) : null;
@@ -1183,8 +1405,8 @@ export function createDocsCheckHandler({
         id: 'llms-txt',
         title: 'llms.txt index',
         status: 'pass',
-        points: 14,
-        maxPoints: 14,
+        points: 4,
+        maxPoints: 4,
         evidence: `Valid ${new URL(llmsCandidate.url).pathname} (${formatBytes(llmsCandidate.bytes)}, ${llmsLinkCount} linked pages).`,
         why: 'Gives coding agents a fast map of your docs without crawling navigation chrome.',
       };
@@ -1193,8 +1415,8 @@ export function createDocsCheckHandler({
         id: 'llms-txt',
         title: 'llms.txt index',
         status: 'warn',
-        points: 8,
-        maxPoints: 14,
+        points: 2,
+        maxPoints: 4,
         evidence: `Found ${new URL(llmsCandidate.url).pathname} (${formatBytes(llmsCandidate.bytes)}), but ${!llmsHasH1 ? 'missing an H1 title' : `only ${llmsLinkCount} markdown links`}.`,
         why: 'Agents rely on an H1 summary and structured markdown links to pick the right page.',
       };
@@ -1204,7 +1426,7 @@ export function createDocsCheckHandler({
         title: 'llms.txt index',
         status: 'fail',
         points: 0,
-        maxPoints: 14,
+        maxPoints: 4,
         evidence: `${new URL(llmsSoft404.url).pathname} returned HTTP 200 with HTML instead of plain text (soft 404).`,
         why: 'Soft-404 HTML traps agents into stuffing an error page or app shell into context.',
       };
@@ -1212,11 +1434,11 @@ export function createDocsCheckHandler({
       llmsCheck = {
         id: 'llms-txt',
         title: 'llms.txt index',
-        status: 'fail',
+        status: 'warn',
         points: 0,
-        maxPoints: 14,
+        maxPoints: 4,
         evidence: `No /llms.txt found (HTTP ${llmsRootRes?.status || 'unreachable'}).`,
-        why: 'Without /llms.txt, Cursor and Claude Code have to guess URLs or search the web.',
+        why: 'Optional for plain-HTML guides, but helps Cursor and Claude Code map multi-page docs faster.',
       };
     }
 
@@ -1229,8 +1451,8 @@ export function createDocsCheckHandler({
           id: 'llms-full',
           title: 'llms-full.txt bundle',
           status: 'pass',
-          points: 5,
-          maxPoints: 5,
+          points: 1,
+          maxPoints: 1,
           evidence: `Found ${llmsFullPath} (${formatBytes(llmsFullRes.bytes)}, ~${estimateTokens(llmsFullRes.bytes).toLocaleString()} tokens).`,
           why: 'Lets agents load the entire docs corpus in one fetch when context allows.',
         }
@@ -1239,11 +1461,11 @@ export function createDocsCheckHandler({
           title: 'llms-full.txt bundle',
           status: 'warn',
           points: 0,
-          maxPoints: 5,
+          maxPoints: 1,
           evidence: llmsFullRes && llmsFullRes.ok && isHtmlDocument(llmsFullRes.text, llmsFullRes.contentType)
             ? '/llms-full.txt returned HTML (soft 404).'
             : 'No /llms-full.txt found.',
-          why: 'Optional if per-page Markdown exists, but valuable for small-to-medium doc sets.',
+          why: 'Optional bonus for small-to-medium doc sets.',
         };
 
     const robotsTarget = `${finalParsed.pathname}${finalParsed.search}`;
@@ -1256,7 +1478,7 @@ export function createDocsCheckHandler({
         title: 'Crawler access (robots.txt)',
         status: 'fail',
         points: 0,
-        maxPoints: 6,
+        maxPoints: 5,
         evidence: `robots.txt disallows ${robotsTarget} for User-agent: *.`,
         why: 'Blocking crawlers stops documentation indexers and agent retrieval pipelines.',
       };
@@ -1266,7 +1488,7 @@ export function createDocsCheckHandler({
         title: 'Crawler access (robots.txt)',
         status: 'warn',
         points: 2,
-        maxPoints: 6,
+        maxPoints: 5,
         evidence: `robots.txt blocks ${robotsParsed.blockedAiAgents.join(', ')} on ${finalParsed.pathname}.`,
         why: 'Blocking AI doc crawlers reduces how well coding assistants know your latest APIs.',
       };
@@ -1275,8 +1497,8 @@ export function createDocsCheckHandler({
         id: 'robots-crawlers',
         title: 'Crawler access (robots.txt)',
         status: 'pass',
-        points: 6,
-        maxPoints: 6,
+        points: 5,
+        maxPoints: 5,
         evidence: `robots.txt allows doc crawlers${robotsParsed.sitemaps.length ? ` and lists ${robotsParsed.sitemaps.length} sitemap(s)` : ''}.`,
         why: 'Explicitly open robots.txt lets search and agent indexers fetch docs cleanly.',
       };
@@ -1286,21 +1508,21 @@ export function createDocsCheckHandler({
         title: 'Crawler access (robots.txt)',
         status: 'warn',
         points: 4,
-        maxPoints: 6,
+        maxPoints: 5,
         evidence: 'No /robots.txt found (crawlers allowed by default, no sitemap pointer).',
         why: 'Adding robots.txt with a Sitemap line helps doc crawlers discover every route.',
       };
     }
 
-    // --- Category 2: Clean Markdown & Low-Noise HTML (25 pts) ---
+    // --- Readable Content & Low-Noise HTML (25 pts) ---
     let markdownCheck;
     if (validMdResponse) {
       markdownCheck = {
         id: 'markdown-version',
         title: 'Clean Markdown per page',
         status: 'pass',
-        points: 12,
-        maxPoints: 12,
+        points: 4,
+        maxPoints: 4,
         evidence: `Served clean Markdown via ${validMdResponse.via} (${formatBytes(validMdResponse.res.bytes)}, ~${estimateTokens(validMdResponse.res.bytes).toLocaleString()} tokens).`,
         why: 'Clean Markdown cuts token waste and eliminates sidebar/nav hallucinations.',
       };
@@ -1309,13 +1531,13 @@ export function createDocsCheckHandler({
       markdownCheck = {
         id: 'markdown-version',
         title: 'Clean Markdown per page',
-        status: 'fail',
+        status: 'warn',
         points: 0,
-        maxPoints: 12,
+        maxPoints: 4,
         evidence: mdSoft404
           ? `${new URL(mdDotRes.url).pathname} returned HTML instead of Markdown; Accept: text/markdown also returned HTML.`
           : 'No Markdown via Accept: text/markdown, <link rel="alternate" type="text/markdown">, or .md URL.',
-        why: 'Coding agents waste thousands of tokens scraping raw HTML when Markdown is missing.',
+        why: 'Optional when HTML is already clean, but cuts token waste on heavy doc sites.',
       };
     }
 
@@ -1332,8 +1554,8 @@ export function createDocsCheckHandler({
         title: 'Server-rendered content (no JS/WAF wall)',
         status: 'fail',
         points: 0,
-        maxPoints: 7,
-        evidence: `Request returned HTTP ${mainRes.status} or a bot/WAF challenge page.`,
+        maxPoints: 11,
+        evidence: `Request returned HTTP ${mainRes.status} or a bot/WAF challenge page on ${finalParsed.pathname}.`,
         why: 'If a plain HTTP GET is blocked, coding agents cannot read your docs at all.',
       };
     } else if (mainIsMarkdown || textBytes >= 600) {
@@ -1341,8 +1563,8 @@ export function createDocsCheckHandler({
         id: 'ssr-content',
         title: 'Server-rendered content (no JS/WAF wall)',
         status: 'pass',
-        points: 7,
-        maxPoints: 7,
+        points: 11,
+        maxPoints: 11,
         evidence: `Readable without JavaScript (${formatBytes(textBytes)} of main text, ~${cleanTokens.toLocaleString()} tokens).`,
         why: 'Most agent fetchers do not execute client-side JavaScript.',
       };
@@ -1351,8 +1573,8 @@ export function createDocsCheckHandler({
         id: 'ssr-content',
         title: 'Server-rendered content (no JS/WAF wall)',
         status: 'warn',
-        points: 4,
-        maxPoints: 7,
+        points: 6,
+        maxPoints: 11,
         evidence: `Only ${formatBytes(textBytes)} of main text in initial HTML.`,
         why: 'Thin initial HTML may mean docs content loads lazily after JS hydration.',
       };
@@ -1362,7 +1584,7 @@ export function createDocsCheckHandler({
         title: 'Server-rendered content (no JS/WAF wall)',
         status: 'fail',
         points: 0,
-        maxPoints: 7,
+        maxPoints: 11,
         evidence: `Only ${formatBytes(textBytes)} of readable text in initial HTML${htmlInfo?.hasJsWallNoscript ? ' and a <noscript> JS requirement warning' : ''}${htmlInfo?.hasEmptySpaMount ? ' with an empty SPA root' : ''}.`,
         why: 'Client-side-only rendering makes your docs invisible to standard agent fetchers.',
       };
@@ -1374,8 +1596,8 @@ export function createDocsCheckHandler({
         id: 'signal-noise',
         title: 'Low-noise markup & token efficiency',
         status: 'pass',
-        points: 6,
-        maxPoints: 6,
+        points: 10,
+        maxPoints: 10,
         evidence: `Direct Markdown response (~${cleanTokens.toLocaleString()} tokens, minimal overhead).`,
         why: 'Low overhead preserves agent context for actual code and reasoning.',
       };
@@ -1385,7 +1607,7 @@ export function createDocsCheckHandler({
         title: 'Low-noise markup & token efficiency',
         status: 'fail',
         points: 0,
-        maxPoints: 6,
+        maxPoints: 10,
         evidence: 'Could not measure signal-to-noise because the page was blocked.',
         why: 'Blocked responses return challenge HTML instead of docs.',
       };
@@ -1398,8 +1620,8 @@ export function createDocsCheckHandler({
           id: 'signal-noise',
           title: 'Low-noise markup & token efficiency',
           status: 'pass',
-          points: 6,
-          maxPoints: 6,
+          points: 10,
+          maxPoints: 10,
           evidence: `${pct}% readable text (${formatBytes(textBytes)} text vs ${formatBytes(rawBytes)} raw HTML; ~${cleanTokens.toLocaleString()} vs ~${rawTokens.toLocaleString()} tokens).`,
           why: 'Clean HTML keeps token consumption predictable even when Markdown is not fetched.',
         };
@@ -1408,8 +1630,8 @@ export function createDocsCheckHandler({
           id: 'signal-noise',
           title: 'Low-noise markup & token efficiency',
           status: 'pass',
-          points: 6,
-          maxPoints: 6,
+          points: 10,
+          maxPoints: 10,
           evidence: `Clean Markdown cuts agent context by ${tokenSavingsPct}% (~${mdTokens.toLocaleString()} vs ~${rawTokens.toLocaleString()} raw HTML tokens).`,
           why: 'Agents requesting Markdown get a compact payload without HTML or hydration overhead.',
         };
@@ -1418,8 +1640,8 @@ export function createDocsCheckHandler({
           id: 'signal-noise',
           title: 'Low-noise markup & token efficiency',
           status: 'warn',
-          points: 3,
-          maxPoints: 6,
+          points: 5,
+          maxPoints: 10,
           evidence: `HTML fallback is noisy (${pct}% text, ${formatBytes(rawBytes)} HTML, ${scriptPct}% scripts${hydrationNote}), but Markdown cuts agent context by ${tokenSavingsPct}% (~${mdTokens.toLocaleString()} vs ~${rawTokens.toLocaleString()} tokens).`,
           why: 'Agents that request Markdown avoid this bloat, but HTML-only scrapers still burn extra context.',
         };
@@ -1428,8 +1650,8 @@ export function createDocsCheckHandler({
           id: 'signal-noise',
           title: 'Low-noise markup & token efficiency',
           status: 'warn',
-          points: 3,
-          maxPoints: 6,
+          points: 5,
+          maxPoints: 10,
           evidence: `Only ${pct}% readable text (${formatBytes(rawBytes)} raw HTML, ${scriptPct}% scripts${hydrationNote}); ~${rawTokens.toLocaleString()} raw tokens for ~${cleanTokens.toLocaleString()} text tokens.`,
           why: 'Heavy JS bundles and hydration blobs burn context window on every page fetch.',
         };
@@ -1439,133 +1661,131 @@ export function createDocsCheckHandler({
           title: 'Low-noise markup & token efficiency',
           status: 'fail',
           points: 0,
-          maxPoints: 6,
+          maxPoints: 10,
           evidence: `Only ${pct}% readable text (${formatBytes(rawBytes)} raw HTML, ${scriptPct}% scripts${hydrationNote}). Over 95% of the payload is non-doc overhead.`,
           why: 'Extreme HTML/script bloat causes agents to truncate or miss the actual instructions.',
         };
       }
     }
 
-    // --- Category 3: Copy-Paste Quickstart & Code Clarity (20 pts) ---
+    // --- First Real Task (40 pts: 8 setup + 14 action + 10 result + 8 recovery) ---
     const codeStats = classifyCodeCommands(pageCodeBlocks);
-    const commandStats = commandCodeBlocks === pageCodeBlocks ? codeStats : classifyCodeCommands(commandCodeBlocks);
-    let codeExamplesCheck;
-    if (codeStats.total >= 2 && !quickstartHop) {
-      codeExamplesCheck = {
-        id: 'code-examples',
-        title: 'Copy-paste code blocks',
+    const firstTask = analyzeFirstTask(firstTaskSources);
+    const inspectedPagesLabel = quickstartHop
+      ? `${finalParsed.pathname} and linked quickstart ${quickstartHop.path}`
+      : finalParsed.pathname;
+
+    let setupCheck;
+    const hasSetupPrereq = Boolean(firstTask.installMatch || firstTask.prereqMatch);
+    if (hasSetupPrereq && !firstTask.unexplainedCredential) {
+      const setupCite = firstTask.credentialSource || firstTask.installMatch || firstTask.prereqMatch;
+      setupCheck = {
+        id: 'task-setup',
+        title: 'Setup & credential prerequisites',
         status: 'pass',
         points: 8,
         maxPoints: 8,
-        evidence: `Found ${codeStats.total} code blocks directly on the page.`,
-        why: 'Agents produce far fewer hallucinations when concrete code snippets are in front of them.',
+        evidence: firstTask.credentialSource
+          ? `Explains setup and where to obtain required credentials on ${setupCite.path}: "${setupCite.snippet}".`
+          : `Explains setup prerequisites on ${setupCite.path}: "${setupCite.snippet}".`,
+        why: 'Developers and agents need exact prerequisites and where to obtain any required key before running code.',
       };
-    } else if (codeStats.total >= 2 && quickstartHop) {
-      codeExamplesCheck = {
-        id: 'code-examples',
-        title: 'Copy-paste code blocks',
-        status: 'warn',
-        points: 6,
+    } else if (firstTask.unexplainedCredential) {
+      setupCheck = {
+        id: 'task-setup',
+        title: 'Setup & credential prerequisites',
+        status: 'fail',
+        points: hasSetupPrereq ? 3 : 0,
         maxPoints: 8,
-        evidence: `0 code blocks on the entry page, but found ${codeStats.total} on linked quickstart (${new URL(quickstartHop.url).pathname}).`,
-        why: 'Putting at least one minimal install/call snippet on the landing page saves agents an extra hop.',
-      };
-    } else if (codeStats.total === 1) {
-      codeExamplesCheck = {
-        id: 'code-examples',
-        title: 'Copy-paste code blocks',
-        status: 'warn',
-        points: 4,
-        maxPoints: 8,
-        evidence: 'Only 1 code block found.',
-        why: 'A single snippet rarely covers both installation/auth and a first working call.',
+        evidence: `Requires a credential on ${firstTask.credentialNeed.path} ("${firstTask.credentialNeed.snippet}") without explaining where to get it (caps score at 79).`,
+        why: 'Unexplained API keys or tokens block first-run completion because agents cannot guess where to mint credentials.',
       };
     } else {
-      codeExamplesCheck = {
-        id: 'code-examples',
-        title: 'Copy-paste code blocks',
+      setupCheck = {
+        id: 'task-setup',
+        title: 'Setup & credential prerequisites',
         status: 'fail',
         points: 0,
         maxPoints: 8,
-        evidence: 'No <pre><code> blocks found on this page or a linked quickstart.',
-        why: 'Prose-only docs force coding agents to guess imports, flags, and payload shapes.',
+        evidence: `No setup prerequisites or install command found on ${inspectedPagesLabel}.`,
+        why: 'Spell out runtime versions, install commands, and where to get credentials before the first task.',
       };
     }
 
-    let commandsCheck;
-    if (commandStats.installCount > 0 && commandStats.usageCount > 0) {
-      commandsCheck = {
-        id: 'copy-paste-commands',
-        title: 'Install & runnable call path',
+    let actionCheck;
+    if (firstTask.actionMatch) {
+      actionCheck = {
+        id: 'task-action',
+        title: 'Real product action',
         status: 'pass',
-        points: 7,
-        maxPoints: 7,
-        evidence: quickstartCommandHop
-          ? `Detected both setup/install commands (${commandStats.installCount}) and usage/API calls (${commandStats.usageCount}), including linked quickstart ${new URL(quickstartCommandHop.url).pathname}.`
-          : `Detected both setup/install commands (${commandStats.installCount}) and usage/API calls (${commandStats.usageCount}).`,
-        why: 'An end-to-end install + first call lets agents bootstrap a working integration on the first try.',
-      };
-    } else if (commandStats.installCount > 0 || commandStats.usageCount > 0) {
-      commandsCheck = {
-        id: 'copy-paste-commands',
-        title: 'Install & runnable call path',
-        status: 'warn',
-        points: 4,
-        maxPoints: 7,
-        evidence: commandStats.installCount > 0
-          ? 'Found install commands, but no runnable API/SDK usage snippet.'
-          : 'Found usage snippets, but no install or setup command.',
-        why: 'Missing either install or auth/usage causes agents to guess package names or env vars.',
+        points: 14,
+        maxPoints: 14,
+        evidence: `Found a concrete ${firstTask.actionMatch.kind} on ${firstTask.actionMatch.path}: "${firstTask.actionMatch.snippet}".`,
+        why: 'Installing a package, importing it, or exporting an env var does not demonstrate using the product.',
       };
     } else {
-      commandsCheck = {
-        id: 'copy-paste-commands',
-        title: 'Install & runnable call path',
+      actionCheck = {
+        id: 'task-action',
+        title: 'Real product action',
         status: 'fail',
         points: 0,
-        maxPoints: 7,
-        evidence: 'No install commands (npm, pip, curl, etc.) or runnable API/SDK calls detected.',
-        why: 'Coding agents need exact package names, env vars, and a minimal working call.',
+        maxPoints: 14,
+        evidence: hasSetupPrereq
+          ? `Found setup steps on ${inspectedPagesLabel}, but no concrete API request, SDK call, or CLI command (caps score at 49).`
+          : `No concrete API request, SDK call, or CLI command found on ${inspectedPagesLabel} (caps score at 49).`,
+        why: 'Install, import, and env-var lines earn zero action points — docs must show one real task end to end.',
       };
     }
 
-    const langRatio = codeStats.total > 0 ? codeStats.taggedCount / codeStats.total : 0;
-    let langCheck;
-    if (codeStats.total > 0 && langRatio >= 0.7) {
-      langCheck = {
-        id: 'language-tags',
-        title: 'Code block language hints',
+    let resultCheck;
+    if (firstTask.resultMatch) {
+      resultCheck = {
+        id: 'task-result',
+        title: 'Observable success result',
         status: 'pass',
-        points: 5,
-        maxPoints: 5,
-        evidence: `${codeStats.taggedCount} of ${codeStats.total} code blocks declare a language.`,
-        why: 'Explicit language tags stop agents from mixing up shell commands, JSON, and SDK code.',
-      };
-    } else if (codeStats.taggedCount > 0) {
-      langCheck = {
-        id: 'language-tags',
-        title: 'Code block language hints',
-        status: 'warn',
-        points: 3,
-        maxPoints: 5,
-        evidence: `Only ${codeStats.taggedCount} of ${codeStats.total} code blocks declare a language.`,
-        why: 'Tagging every code fence with bash, ts, python, or json improves extraction accuracy.',
+        points: 10,
+        maxPoints: 10,
+        evidence: `Shows expected ${firstTask.resultMatch.kind} on ${firstTask.resultMatch.path}: "${firstTask.resultMatch.snippet}".`,
+        why: 'Showing the exact response body, terminal output, or created file lets a developer or agent verify success.',
       };
     } else {
-      langCheck = {
-        id: 'language-tags',
-        title: 'Code block language hints',
+      resultCheck = {
+        id: 'task-result',
+        title: 'Observable success result',
         status: 'fail',
         points: 0,
-        maxPoints: 5,
-        evidence: codeStats.total > 0
-          ? `0 of ${codeStats.total} code blocks have a language class or fence tag.`
-          : 'No code blocks to inspect for language hints.',
-        why: 'Untagged blocks make it harder to separate terminal commands from source files.',
+        maxPoints: 10,
+        evidence: firstTask.actionMatch
+          ? `Action on ${firstTask.actionMatch.path} has no expected response body, terminal output, or created file on ${inspectedPagesLabel} (caps score at 79).`
+          : `No observable success output found on ${inspectedPagesLabel}.`,
+        why: 'Without an expected response or output, neither a developer nor an agent can tell whether the task succeeded.',
       };
     }
 
-    // --- Category 4: Page Structure & Stable URLs (15 pts) ---
+    let recoveryCheck;
+    if (firstTask.recoveryMatch) {
+      recoveryCheck = {
+        id: 'task-recovery',
+        title: 'Specific error recovery',
+        status: 'pass',
+        points: 8,
+        maxPoints: 8,
+        evidence: `Names a concrete error and specific fix on ${firstTask.recoveryMatch.path}: "${firstTask.recoveryMatch.snippet}".`,
+        why: 'Pairing a real status code or exception with an exact fix prevents blind retries.',
+      };
+    } else {
+      recoveryCheck = {
+        id: 'task-recovery',
+        title: 'Specific error recovery',
+        status: 'fail',
+        points: 0,
+        maxPoints: 8,
+        evidence: `No concrete error + specific fix found on ${inspectedPagesLabel} (generic advice like "check your configuration" earns 0).`,
+        why: 'Name at least one likely failure (e.g. 401/403/429) and the exact permission, header, or command that resolves it.',
+      };
+    }
+
+    // --- Page Structure & Stable URLs (20 pts) ---
     const headings = mainIsMarkdown ? (mainMdInfo?.headings || []) : (htmlInfo?.headings || []);
     const h1Count = headings.filter(h => h.level === 1).length;
     const subHeadings = headings.filter(h => h.level === 2 || h.level === 3);
@@ -1576,8 +1796,8 @@ export function createDocsCheckHandler({
         id: 'semantic-landmarks',
         title: 'Semantic structure & heading hierarchy',
         status: 'pass',
-        points: 5,
-        maxPoints: 5,
+        points: 7,
+        maxPoints: 7,
         evidence: `Clean Markdown with 1 H1 and ${subHeadings.length} H2/H3 sections.`,
         why: 'Predictable headings let agents chunk and navigate long guides reliably.',
       };
@@ -1586,8 +1806,8 @@ export function createDocsCheckHandler({
         id: 'semantic-landmarks',
         title: 'Semantic structure & heading hierarchy',
         status: 'pass',
-        points: 5,
-        maxPoints: 5,
+        points: 7,
+        maxPoints: 7,
         evidence: `Uses ${htmlInfo.hasMain ? '<main>' : '<article>'}, 1 H1, and ${subHeadings.length} H2/H3 sections.`,
         why: 'Semantic landmarks let HTML-to-Markdown converters isolate docs from nav chrome.',
       };
@@ -1600,8 +1820,8 @@ export function createDocsCheckHandler({
         id: 'semantic-landmarks',
         title: 'Semantic structure & heading hierarchy',
         status: 'warn',
-        points: 3,
-        maxPoints: 5,
+        points: 4,
+        maxPoints: 7,
         evidence: `Partial structure: ${missing.join(', ')}.`,
         why: 'Clear landmarks and a single H1 keep extractors from pulling in sidebars.',
       };
@@ -1611,7 +1831,7 @@ export function createDocsCheckHandler({
         title: 'Semantic structure & heading hierarchy',
         status: 'fail',
         points: 0,
-        maxPoints: 5,
+        maxPoints: 7,
         evidence: 'No H1 or section headings found in initial document.',
         why: 'Flat or empty markup gives agents no way to locate specific subsections.',
       };
@@ -1626,8 +1846,8 @@ export function createDocsCheckHandler({
         id: 'section-anchors',
         title: 'Deep-linkable section anchors',
         status: 'pass',
-        points: 5,
-        maxPoints: 5,
+        points: 7,
+        maxPoints: 7,
         evidence: `${anchoredSubHeadings} of ${subHeadings.length} H2/H3 headings have stable #id anchors.`,
         why: 'Stable heading IDs let agents cite and return to exact sections.',
       };
@@ -1636,8 +1856,8 @@ export function createDocsCheckHandler({
         id: 'section-anchors',
         title: 'Deep-linkable section anchors',
         status: 'pass',
-        points: 5,
-        maxPoints: 5,
+        points: 7,
+        maxPoints: 7,
         evidence: `Clean Markdown exposes ${mdSubHeadings.length} structured H2/H3 section headings (HTML has ${anchoredSubHeadings} of ${subHeadings.length} #id anchors).`,
         why: 'Structured Markdown headings let agents navigate and cite exact sections without relying on HTML IDs.',
       };
@@ -1646,8 +1866,8 @@ export function createDocsCheckHandler({
         id: 'section-anchors',
         title: 'Deep-linkable section anchors',
         status: 'warn',
-        points: 3,
-        maxPoints: 5,
+        points: 4,
+        maxPoints: 7,
         evidence: `Only ${anchoredSubHeadings} of ${subHeadings.length} H2/H3 headings have #id anchors.`,
         why: 'Adding id attributes to every H2/H3 makes deep links reliable across edits.',
       };
@@ -1657,7 +1877,7 @@ export function createDocsCheckHandler({
         title: 'Deep-linkable section anchors',
         status: 'fail',
         points: 0,
-        maxPoints: 5,
+        maxPoints: 7,
         evidence: subHeadings.length > 0
           ? `0 of ${subHeadings.length} H2/H3 headings have id attributes.`
           : 'No subheadings with anchors found.',
@@ -1698,8 +1918,8 @@ export function createDocsCheckHandler({
         id: 'stable-urls',
         title: 'Stable URLs, canonical & sitemap',
         status: 'pass',
-        points: 5,
-        maxPoints: 5,
+        points: 6,
+        maxPoints: 6,
         evidence: `Clean path URL, canonical tag, page metadata, and valid ${sitemapPath}.`,
         why: 'Stable URLs and sitemaps prevent broken citations and duplicate-page confusion.',
       };
@@ -1712,8 +1932,8 @@ export function createDocsCheckHandler({
         id: 'stable-urls',
         title: 'Stable URLs, canonical & sitemap',
         status: 'warn',
-        points: 3,
-        maxPoints: 5,
+        points: 4,
+        maxPoints: 6,
         evidence: `Clean URL path, but missing ${missing.join(', ')}.`,
         why: 'Canonical links and a sitemap help agents and crawlers resolve the authoritative page.',
       };
@@ -1723,7 +1943,7 @@ export function createDocsCheckHandler({
         title: 'Stable URLs, canonical & sitemap',
         status: 'fail',
         points: 0,
-        maxPoints: 5,
+        maxPoints: 6,
         evidence: hasHashRoute
           ? 'URL relies on hash routing (#/...), which HTTP fetchers cannot address directly.'
           : 'Missing canonical URL, page metadata, and /sitemap.xml.',
@@ -1731,7 +1951,7 @@ export function createDocsCheckHandler({
       };
     }
 
-    // --- Category 5: Agent Extras (15 pts) ---
+    // --- Agent Extras (5 pts) ---
     const combinedCorpus = `${htmlInfo?.fullVisibleText || mainRes.text || ''}\n${llmsCandidate?.text || ''}`;
     const allLinks = [
       ...(htmlInfo?.links || []).map(l => l.resolved),
@@ -1753,8 +1973,8 @@ export function createDocsCheckHandler({
         id: 'openapi-spec',
         title: 'OpenAPI / machine-readable spec',
         status: 'pass',
-        points: 5,
-        maxPoints: 5,
+        points: 2,
+        maxPoints: 2,
         evidence: `Verified machine-readable spec at ${new URL(liveOpenApi.url).pathname} (${formatBytes(liveOpenApi.bytes)}).`,
         why: 'Agents can generate exact typed requests and schemas straight from OpenAPI.',
       };
@@ -1763,8 +1983,8 @@ export function createDocsCheckHandler({
         id: 'openapi-spec',
         title: 'OpenAPI / machine-readable spec',
         status: 'warn',
-        points: 3,
-        maxPoints: 5,
+        points: 1,
+        maxPoints: 2,
         evidence: 'OpenAPI/Swagger spec is referenced in the docs, though not at /openapi.json or /openapi.yaml.',
         why: 'Exposing the spec at a predictable URL (and linking it in llms.txt) makes it auto-discoverable.',
       };
@@ -1772,11 +1992,11 @@ export function createDocsCheckHandler({
       openApiCheck = {
         id: 'openapi-spec',
         title: 'OpenAPI / machine-readable spec',
-        status: 'fail',
+        status: 'warn',
         points: 0,
-        maxPoints: 5,
+        maxPoints: 2,
         evidence: 'No /openapi.json, /openapi.yaml, or OpenAPI spec link found.',
-        why: 'If you offer an API, a machine-readable spec eliminates parameter and auth guesswork.',
+        why: 'Optional bonus for API products — a machine-readable spec eliminates parameter guesswork.',
       };
     }
 
@@ -1788,8 +2008,8 @@ export function createDocsCheckHandler({
         id: 'mcp-support',
         title: 'MCP server or docs endpoint',
         status: 'pass',
-        points: 5,
-        maxPoints: 5,
+        points: 2,
+        maxPoints: 2,
         evidence: liveMcp
           ? 'Found /.well-known/mcp.json metadata.'
           : 'Docs reference an MCP server or docs MCP integration.',
@@ -1799,11 +2019,11 @@ export function createDocsCheckHandler({
       mcpCheck = {
         id: 'mcp-support',
         title: 'MCP server or docs endpoint',
-        status: 'fail',
+        status: 'warn',
         points: 0,
-        maxPoints: 5,
+        maxPoints: 2,
         evidence: 'No /.well-known/mcp.json or MCP server documentation found.',
-        why: 'Publishing a read-only docs MCP server gives coding agents direct search without scraping.',
+        why: 'Optional bonus — a read-only docs MCP server gives agents direct search.',
       };
     }
 
@@ -1811,39 +2031,29 @@ export function createDocsCheckHandler({
     const mentionsAgentFiles = /\b(?:AGENTS\.md|CLAUDE\.md|SKILL\.md|\.cursorrules|cursor rules)\b/i.test(combinedCorpus);
     const githubLink = allLinks.find(u => /^https?:\/\/github\.com\/[^/\s]+\/[^/\s#?]+/i.test(u)) || '';
     let extrasCheck;
-    if (liveAgentsMd || (mentionsAgentFiles && githubLink)) {
+    if (liveAgentsMd || (mentionsAgentFiles && githubLink) || githubLink) {
       extrasCheck = {
         id: 'agent-files-repo',
         title: 'AGENTS.md / agent rules & public repo',
         status: 'pass',
-        points: 5,
-        maxPoints: 5,
+        points: 1,
+        maxPoints: 1,
         evidence: liveAgentsMd
           ? `Found /AGENTS.md (${formatBytes(agentsMdRes.bytes)})${githubLink ? ' plus a public GitHub link' : ''}.`
-          : 'References agent instruction files (AGENTS.md / CLAUDE.md / skills) and links a public GitHub repo.',
-        why: 'Agent rule files encode gotchas and conventions that prose docs rarely spell out.',
-      };
-    } else if (mentionsAgentFiles || githubLink) {
-      extrasCheck = {
-        id: 'agent-files-repo',
-        title: 'AGENTS.md / agent rules & public repo',
-        status: 'warn',
-        points: 3,
-        maxPoints: 5,
-        evidence: githubLink
-          ? `Links to a public GitHub repo (${githubLink.replace(/^https?:\/\//, '').slice(0, 60)}), but no AGENTS.md or agent rules found.`
-          : 'Mentions agent rules, but no /AGENTS.md or public GitHub repo link found.',
-        why: 'Pairing a public repo with an AGENTS.md or skill file helps coding agents avoid common pitfalls.',
+          : githubLink
+            ? `Links to a public GitHub repo (${githubLink.replace(/^https?:\/\//, '').slice(0, 60)}).`
+            : 'References agent instruction files (AGENTS.md / CLAUDE.md / skills).',
+        why: 'Agent rule files and public example repos help coding agents avoid common pitfalls.',
       };
     } else {
       extrasCheck = {
         id: 'agent-files-repo',
         title: 'AGENTS.md / agent rules & public repo',
-        status: 'fail',
+        status: 'warn',
         points: 0,
-        maxPoints: 5,
+        maxPoints: 1,
         evidence: 'No /AGENTS.md, agent rules mention, or public GitHub repository link found.',
-        why: 'Give agents a place to check source examples and copy-paste project rules.',
+        why: 'Optional bonus — give agents a place to check source examples and copy-paste project rules.',
       };
     }
 
@@ -1915,24 +2125,30 @@ export function createDocsCheckHandler({
       ...(mdTokens > 0 && !mainIsMarkdown ? [{label: 'Markdown alternative', value: `${formatBytes(mdBytes)} (~${mdTokens.toLocaleString()} tokens · ${tokenSavingsPct}% saved)`}] : []),
     ];
 
-    codeExamplesCheck.intel = [
-      {label: 'Snippets inspected from', value: quickstartHop ? `1-hop Quickstart (${new URL(quickstartHop.url).pathname} · ${quickstartHop.format})` : 'Entry page'},
-      {label: 'Code blocks found', value: String(codeStats.total)},
-      ...codeStats.previews.map((p, idx) => ({label: `Snippet ${idx + 1} (${p.lang})`, value: p.line, kind: 'code'})),
+    setupCheck.intel = [
+      {label: 'Pages inspected', value: inspectedPagesLabel},
+      {label: 'Install / prerequisite', value: firstTask.installMatch ? `${firstTask.installMatch.path}: ${firstTask.installMatch.snippet}` : (firstTask.prereqMatch ? `${firstTask.prereqMatch.path}: ${firstTask.prereqMatch.snippet}` : 'None found'), ...(firstTask.installMatch ? {kind: 'code'} : {})},
+      {label: 'Required credential', value: firstTask.credentialNeed ? `${firstTask.credentialNeed.path}: ${firstTask.credentialNeed.snippet}` : 'None detected'},
+      ...(firstTask.credentialNeed ? [{label: 'Where to obtain it', value: firstTask.credentialSource ? `${firstTask.credentialSource.path}: ${firstTask.credentialSource.snippet}` : 'Missing — unexplained credential caps score at 79'}] : []),
     ];
 
-    commandsCheck.intel = [
-      {label: 'Install commands', value: commandStats.installCount ? `${commandStats.installCount} found` : 'None detected'},
-      ...(commandStats.installSamples.length ? [{label: 'Install sample', value: commandStats.installSamples[0], kind: 'code'}] : []),
-      {label: 'Usage / API calls', value: commandStats.usageCount ? `${commandStats.usageCount} found` : 'None detected'},
-      ...(commandStats.usageSamples.length ? [{label: 'Usage sample', value: commandStats.usageSamples[0], kind: 'code'}] : []),
-      ...(quickstartCommandHop ? [{label: 'Quickstart checked', value: new URL(quickstartCommandHop.url).pathname}] : []),
+    actionCheck.intel = [
+      {label: 'Pages inspected', value: inspectedPagesLabel},
+      {label: 'Detected product action', value: firstTask.actionMatch ? `${firstTask.actionMatch.kind} on ${firstTask.actionMatch.path}` : 'None (install, import, and env-var lines earn 0)'},
+      ...(firstTask.actionMatch ? [{label: 'Cited snippet', value: firstTask.actionMatch.snippet, kind: 'code'}] : []),
+      ...(codeStats.previews.length ? [{label: 'Code blocks found', value: `${codeStats.total} (${codeStats.languages.join(', ') || 'untagged'})`}] : []),
     ];
 
-    langCheck.intel = [
-      {label: 'Tagged blocks', value: `${codeStats.taggedCount} of ${codeStats.total}`},
-      {label: 'Detected languages', value: codeStats.languages.length ? codeStats.languages.join(', ') : 'None'},
-      ...(codeStats.genericTextCount ? [{label: 'Generic text-only tags', value: `${codeStats.genericTextCount} block(s) tagged as generic "text"`}] : []),
+    resultCheck.intel = [
+      {label: 'Pages inspected', value: inspectedPagesLabel},
+      {label: 'Expected outcome', value: firstTask.resultMatch ? `${firstTask.resultMatch.kind} on ${firstTask.resultMatch.path}` : 'None found — caps score at 79'},
+      ...(firstTask.resultMatch ? [{label: 'Cited snippet', value: firstTask.resultMatch.snippet, kind: 'code'}] : []),
+    ];
+
+    recoveryCheck.intel = [
+      {label: 'Pages inspected', value: inspectedPagesLabel},
+      {label: 'Error + specific fix', value: firstTask.recoveryMatch ? `Found on ${firstTask.recoveryMatch.path}` : 'None found (vague advice earns 0)'},
+      ...(firstTask.recoveryMatch ? [{label: 'Cited snippet', value: firstTask.recoveryMatch.snippet}] : []),
     ];
 
     landmarksCheck.intel = [
@@ -1973,33 +2189,33 @@ export function createDocsCheckHandler({
 
     const categories = [
       {
-        id: 'discovery',
-        title: 'Discovery & agent index',
-        maxScore: 25,
-        checks: [llmsCheck, llmsFullCheck, robotsCheck],
+        id: 'first-task',
+        title: 'First real task',
+        maxScore: 40,
+        checks: [setupCheck, actionCheck, resultCheck, recoveryCheck],
       },
       {
         id: 'markdown',
-        title: 'Clean Markdown & HTML noise',
+        title: 'Readable content & low-noise HTML',
         maxScore: 25,
-        checks: [markdownCheck, ssrCheck, noiseCheck],
-      },
-      {
-        id: 'quickstart',
-        title: 'Copy-paste quickstart & code',
-        maxScore: 20,
-        checks: [codeExamplesCheck, commandsCheck, langCheck],
+        checks: [ssrCheck, noiseCheck, markdownCheck],
       },
       {
         id: 'structure',
         title: 'Page structure & stable URLs',
-        maxScore: 15,
+        maxScore: 20,
         checks: [landmarksCheck, anchorsCheck, urlsCheck],
+      },
+      {
+        id: 'discovery',
+        title: 'Discovery & agent index',
+        maxScore: 10,
+        checks: [robotsCheck, llmsCheck, llmsFullCheck],
       },
       {
         id: 'extras',
         title: 'Agent extras (MCP, OpenAPI, rules)',
-        maxScore: 15,
+        maxScore: 5,
         checks: [openApiCheck, mcpCheck, extrasCheck],
       },
     ].map(cat => ({
@@ -2008,26 +2224,82 @@ export function createDocsCheckHandler({
     }));
 
     const rawTotal = categories.reduce((sum, cat) => sum + cat.score, 0);
-    const totalScore = blocked ? Math.min(rawTotal, 20) : rawTotal;
+
+    // Hard score limits:
+    // - Unreadable docs cap at 20
+    // - Setup without a real product action caps at 49
+    // - Action with no expected result OR an unexplained required credential caps at 79
+    const unreadable = blocked || ssrCheck.points === 0;
+    let scoreCap = null;
+    if (unreadable) {
+      scoreCap = {
+        limit: 20,
+        checkId: 'ssr-content',
+        checkIds: ['ssr-content'],
+        title: 'Unreadable docs score cap (max 20)',
+        category: 'Readable content & low-noise HTML',
+        evidence: blocked
+          ? `Score capped at 20/100 (down from ${rawTotal}) because plain HTTP requests hit a bot challenge or auth wall on ${finalParsed.pathname}.`
+          : `Score capped at 20/100 (down from ${rawTotal}) because ${finalParsed.pathname} has almost no server-rendered text without JavaScript.`,
+      };
+    } else if (!firstTask.actionMatch) {
+      scoreCap = {
+        limit: 49,
+        checkId: 'task-action',
+        checkIds: ['task-action'],
+        title: 'No product action score cap (max 49)',
+        category: 'First real task',
+        evidence: `Score capped at 49/100 (down from ${rawTotal}) because ${inspectedPagesLabel} shows no concrete API request, SDK call, or CLI command.`,
+      };
+    } else if (!firstTask.resultMatch || firstTask.unexplainedCredential) {
+      const reasons = [];
+      const capIds = [];
+      if (!firstTask.resultMatch) {
+        reasons.push(`no expected output for "${firstTask.actionMatch.snippet}" on ${firstTask.actionMatch.path}`);
+        capIds.push('task-result');
+      }
+      if (firstTask.unexplainedCredential) {
+        reasons.push(`unexplained required credential ("${firstTask.credentialNeed.snippet}") on ${firstTask.credentialNeed.path}`);
+        capIds.push('task-setup');
+      }
+      scoreCap = {
+        limit: 79,
+        checkId: capIds[0],
+        checkIds: capIds,
+        title: !firstTask.resultMatch && firstTask.unexplainedCredential
+          ? 'Missing expected result & credential source cap (max 79)'
+          : !firstTask.resultMatch
+            ? 'No expected result score cap (max 79)'
+            : 'Unexplained credential score cap (max 79)',
+        category: 'First real task',
+        evidence: `Score capped at 79/100 (down from ${rawTotal}) due to ${reasons.join(' and ')}.`,
+      };
+    }
+
+    const totalScore = scoreCap ? Math.min(rawTotal, scoreCap.limit) : rawTotal;
+    const capApplied = Boolean(scoreCap && rawTotal > totalScore);
 
     const deductions = [];
-    if (blocked && rawTotal > totalScore) {
+    if (capApplied) {
       deductions.push({
-        id: 'ssr-content',
-        title: 'Bot wall / auth gate score cap',
-        category: 'Clean Markdown & HTML noise',
+        id: scoreCap.checkId,
+        title: scoreCap.title,
+        category: scoreCap.category,
         lostPoints: rawTotal - totalScore,
         points: totalScore,
         maxPoints: rawTotal,
         status: 'fail',
-        evidence: `Score capped at 20/100 (down from ${rawTotal}) because plain HTTP requests hit a bot challenge or auth wall.`,
+        capped: true,
+        capLimit: scoreCap.limit,
+        evidence: scoreCap.evidence,
       });
     }
+    const checkDeductions = [];
     for (const cat of categories) {
       for (const check of cat.checks) {
         const lostPoints = check.maxPoints - check.points;
         if (lostPoints <= 0) continue;
-        deductions.push({
+        checkDeductions.push({
           id: check.id,
           title: check.title,
           category: cat.title,
@@ -2039,7 +2311,8 @@ export function createDocsCheckHandler({
         });
       }
     }
-    deductions.sort((a, b) => b.lostPoints - a.lostPoints);
+    checkDeductions.sort((a, b) => b.lostPoints - a.lostPoints);
+    deductions.push(...checkDeductions);
 
     const topLossesText = deductions
       .slice(0, 3)
@@ -2051,32 +2324,62 @@ export function createDocsCheckHandler({
     if (blocked) {
       grade = 'Blocked';
       verdict = 'Plain HTTP requests hit a bot wall or auth gate, so coding agents cannot read these docs.';
-    } else if (totalScore >= 80) {
+    } else if (totalScore >= 85) {
       grade = 'Agent-ready';
       verdict = deductions.length
-        ? `Strong agent readiness (${totalScore}/100). Remaining deductions: ${topLossesText}.`
-        : 'Every agent readiness check passed. Coding agents can discover, read, and run examples with zero friction.';
-    } else if (totalScore >= 60) {
+        ? `Agent-ready (${totalScore}/100) — a developer can follow one real task and verify it worked. Remaining deductions: ${topLossesText}.`
+        : 'Every check passed. Coding agents can read the docs, complete a real task, and verify the result.';
+    } else if (totalScore >= 65) {
       grade = 'Usable with friction';
-      verdict = `Usable by coding agents (${totalScore}/100), held back mainly by ${topLossesText}.`;
+      verdict = capApplied
+        ? `Capped at ${totalScore}/100: ${scoreCap.evidence}`
+        : `Usable by coding agents (${totalScore}/100), held back mainly by ${topLossesText}.`;
     } else if (totalScore >= 40) {
       grade = 'Needs work';
-      verdict = `Agents face high friction (${totalScore}/100). Biggest gaps: ${topLossesText}.`;
+      verdict = capApplied
+        ? `Capped at ${totalScore}/100: ${scoreCap.evidence}`
+        : `Agents face high friction (${totalScore}/100). Biggest gaps: ${topLossesText}.`;
     } else {
       grade = 'Hostile to agents';
-      verdict = `Coding agents will struggle to parse or run anything here (${totalScore}/100). Top blockers: ${topLossesText}.`;
+      verdict = capApplied
+        ? `Capped at ${totalScore}/100: ${scoreCap.evidence}`
+        : `Coding agents will struggle to parse or run anything here (${totalScore}/100). Top blockers: ${topLossesText}.`;
     }
 
-    // Build prioritized fix list from every non-passing check
+    // Build prioritized fix list from every non-passing check (cap-causing issue always first)
     const fixCatalog = {
-      'llms-txt': {
+      'task-action': {
         impact: 'high',
+        title: 'Show one concrete API request, SDK call, or CLI command',
+        detail: 'Add a runnable product action (curl/HTTP request, SDK method call, or CLI command). Installing a package, importing it, or setting an environment variable earns zero action points and caps the score at 49.',
+      },
+      'task-result': {
+        impact: 'high',
+        title: 'Show the exact expected result for the first task',
+        detail: 'Include the JSON response body, terminal output, or created file path produced by that action so a developer or agent can tell whether it worked (missing output caps the score at 79).',
+      },
+      'task-setup': {
+        impact: 'high',
+        title: firstTask.unexplainedCredential
+          ? 'Explain where to obtain the required API key or token'
+          : 'Document prerequisites and credential setup before the first task',
+        detail: firstTask.unexplainedCredential
+          ? 'Tell the reader exactly which dashboard, settings page, or CLI command creates the credential referenced in the snippet (unexplained credentials cap the score at 79).'
+          : 'State runtime prerequisites, the exact install command, and where to get any required credentials.',
+      },
+      'task-recovery': {
+        impact: 'medium',
+        title: 'Add a concrete error and specific fix for the first task',
+        detail: 'Name a likely failure (for example HTTP 401, 403, or 429) and the exact permission, header, or command that fixes it — generic advice like "check your configuration" earns zero points.',
+      },
+      'llms-txt': {
+        impact: 'low',
         title: 'Publish a real /llms.txt index at the docs root',
         detail: 'Return plain text/markdown (never a 200 HTML soft-404) with an H1 name, a one-line summary, and grouped markdown links to your quickstart, core guides, and API reference.',
         snippet: `# Your Product Docs\n\n> One-sentence summary of what the product does.\n\n## Start here\n- [Quickstart](${origin}/docs/quickstart.md): Install and make your first call\n- [Authentication](${origin}/docs/auth.md): API keys and headers`,
       },
       'markdown-version': {
-        impact: 'high',
+        impact: 'low',
         title: 'Serve clean Markdown for every docs page',
         detail: 'Support Accept: text/markdown content negotiation or a .md sibling URL for each page, and advertise it with <link rel="alternate" type="text/markdown" href="..."> so agents skip HTML chrome.',
       },
@@ -2086,16 +2389,6 @@ export function createDocsCheckHandler({
         detail: blocked
           ? 'Exempt public documentation routes from bot challenges, WAF blocks, and login gates so agent fetchers can read them.'
           : 'Render documentation pages statically or on the server so the full text and code blocks appear in the initial HTTP response.',
-      },
-      'code-examples': {
-        impact: 'high',
-        title: 'Add a copy-paste quickstart snippet directly in HTML/Markdown',
-        detail: 'Put an install command and a minimal working example in real <pre><code> blocks (not screenshots or interactive-only sandboxes) on the entry page.',
-      },
-      'copy-paste-commands': {
-        impact: 'high',
-        title: 'Include both install and first-call commands',
-        detail: 'Show exact package installation, required environment variable names, and one minimal request or SDK call an agent can run verbatim.',
       },
       'signal-noise': {
         impact: 'medium',
@@ -2149,6 +2442,7 @@ export function createDocsCheckHandler({
       },
     };
 
+    const capCheckIds = new Set(scoreCap ? scoreCap.checkIds : []);
     const impactOrder = {high: 0, medium: 1, low: 2};
     const fixes = [];
     for (const cat of categories) {
@@ -2157,10 +2451,12 @@ export function createDocsCheckHandler({
         const template = fixCatalog[check.id];
         if (!template) continue;
         const potentialPoints = Math.max(0, check.maxPoints - check.points);
+        const isCapCause = capCheckIds.has(check.id);
         fixes.push({
           id: check.id,
-          impact: check.status === 'fail' ? template.impact : (template.impact === 'high' ? 'medium' : 'low'),
+          impact: isCapCause ? 'high' : (check.status === 'fail' ? template.impact : (template.impact === 'high' ? 'medium' : 'low')),
           potentialPoints,
+          ...(isCapCause ? {capped: true, capLimit: scoreCap.limit} : {}),
           category: cat.title,
           title: template.title,
           detail: template.detail,
@@ -2169,7 +2465,12 @@ export function createDocsCheckHandler({
         });
       }
     }
-    fixes.sort((a, b) => (b.potentialPoints - a.potentialPoints) || (impactOrder[a.impact] - impactOrder[b.impact]));
+    fixes.sort((a, b) => {
+      const aCap = a.capped ? 0 : 1;
+      const bCap = b.capped ? 0 : 1;
+      if (aCap !== bCap) return aCap - bCap;
+      return (b.potentialPoints - a.potentialPoints) || (impactOrder[a.impact] - impactOrder[b.impact]);
+    });
 
     const allChecks = categories.flatMap(c => c.checks);
     return json(response, 200, {
@@ -2182,6 +2483,8 @@ export function createDocsCheckHandler({
       platform,
       checkedAt: new Date(timestamp).toISOString(),
       score: totalScore,
+      rawScore: rawTotal,
+      scoreCap: scoreCap ? {limit: scoreCap.limit, checkId: scoreCap.checkId, title: scoreCap.title, applied: capApplied} : null,
       grade,
       verdict,
       blocked,
