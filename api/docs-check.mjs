@@ -743,7 +743,7 @@ function analyzeFirstTask(sources) {
   const bareClientInitRe = /^(?:(?:const|let|var|final)\s+)?[a-zA-Z_$][\w$]*\s*=\s*(?:new\s+[A-Z][\w$.]*|(?:createClient|init|configure)|[A-Z][\w$]*)\s*\([^()]*\)\s*;?\s*$/;
   const curlPipeShellRe = /\|\s*(?:ba)?sh\b/i;
   const httpActionRe = /(?:\b(?:fetch|axios\.(?:get|post|put|patch|delete)|requests\.(?:get|post|put|patch|delete)|httpx\.(?:get|post|put|patch|delete)|http\.(?:Get|Post))\s*\(|^(?:GET|POST|PUT|PATCH|DELETE)\s+\/\S+)/i;
-  const curlCommandRe = /(?:^|[;&|]\s*)(?:\$\s*)?curl\s+/i;
+  const curlCommandRe = /(?:^|[;&|]\s*)(?:\$\s*)?curl\s+/im;
   const curlTargetRe = /(?:https?:\/\/|(?:^|\s)-X\s*(?:GET|POST|PUT|PATCH|DELETE)\b|(?:^|\s)--(?:request|url)\b)/i;
   const sdkCallRe = /\b([a-zA-Z_$][\w$]*(?:\(\))?(?:\.[a-zA-Z_$][\w$]*){1,4})\s*\(/g;
   const nonActionMethods = new Set([
@@ -766,7 +766,7 @@ function analyzeFirstTask(sources) {
   ]);
 
   const configJsonRe = /"(?:dependencies|devDependencies|peerDependencies|compilerOptions|scripts|eslintConfig)"\s*:/;
-  const errorPayloadRe = /(?:"(?:error|errors)"\s*:\s*(?:\{|\[|"(?!null|none|false)[^"]+")|"(?:ok|success)"\s*:\s*false\b|"status"\s*:\s*(?:4\d\d|5\d\d|"(?:error|failed|failure)")|HTTP\/[12](?:\.\d)?\s+[45]\d\d\b)/i;
+  const errorPayloadRe = /(?:"(?:error|errors)"\s*:\s*(?:\{\s*[^}\s]|\[\s*[^\]\s]|"(?!null|none|false)[^"]+")|"(?:ok|success)"\s*:\s*false\b|"status"\s*:\s*(?:4\d\d|5\d\d|"(?:error|failed|failure)")|HTTP\/[12](?:\.\d)?\s+[45]\d\d\b)/i;
   const responseJsonFieldRe = /"(?:id|status|ok|data|result|results|content|choices|message|messages|output|object|url|created|created_at|items|projects|deployments|usage|model|text|name|answer|response)"\s*:/i;
   const httpSuccessRe = /HTTP\/[12](?:\.\d)?\s+2\d\d\b|\b20[014]\s+(?:OK|Created|No Content)\b/i;
   const terminalSuccessRe = /(?:^|\n)\s*(?:[✓✔✅]|Deployed\s+to\s+https?:\/\/|Listening\s+on\s+https?:\/\/|Server\s+running\s+(?:at|on)\s+https?:\/\/|Created\s+(?:file\s+|project\s+|deployment\s+|`?\.?\/)?\S+|Saved\s+(?:to\s+)?\S+|Output:|Response:|Result:|Done\s+in\s+\d)/im;
@@ -774,7 +774,7 @@ function analyzeFirstTask(sources) {
 
   const concreteErrorRe = /(?:\b(?:400|401|403|404|409|422|429|500|502|503|504)\b|\b(?:ECONNREFUSED|ENOENT|EACCES|ETIMEDOUT|EADDRINUSE|MODULE_NOT_FOUND|ERR_[A-Z0-9_]+|RateLimitError|AuthenticationError|PermissionDenied|InvalidAPIKey|NotFoundError|BadRequestError|Unauthorized|Forbidden|invalid_api_key|insufficient_quota|rate_limit_exceeded|command\s+not\s+found|CORS\s+error)\b)/;
   const errorContextRe = /\b(?:error|status|http|returns?|get|receive|response|fail|unauthorized|forbidden|denied|rate\s*limit|not\s+found|timeout|exception|troubleshoot|fix|if\s+you\s+(?:get|see|hit|encounter))\b/i;
-  const specificFixRe = /(?:\b(?:grant|give|add|assign|enable|attach)\b[^.\n]{0,80}\b(?:permission|scope|role|header|key|token|access|flag|policy)\b|\b(?:regenerate|rotate|revoke|recreate)\b[^.\n]{0,40}\b(?:key|token|secret)\b|\b(?:set|export|pass|include|send)\b[^.\n]{0,60}\b(?:[A-Z][A-Z0-9_]{2,}|Authorization|Bearer|x-api-key|header|--[a-z0-9-]+)\b|\b(?:run|execute)\s+[`"']?[a-z][a-z0-9_-]+\s+[a-z0-9_.-]+|\b(?:exponential\s+backoff|retry[- ]after|wait\s+\d+\s*(?:s|sec|seconds|ms|min|minutes))\b|\b(?:switch|change|update)\b[^.\n]{0,50}\b(?:endpoint|base\s*url|region|port|version|model)\b)/i;
+  const specificFixRe = /(?:\b(?:grant|give|add|assign|enable|attach)\b[^.\n]{0,80}\b(?:permission|scope|role|header|key|token|access|flag|policy)\b|\b(?:regenerate|rotate|revoke|recreate)\b[^.\n]{0,40}\b(?:key|token|secret)\b|\b(?:set|export|pass|include|send|use|replace)\b[^.\n]{0,60}\b(?:[A-Z][A-Z0-9_]{2,}|Authorization|Bearer|x-api-key|header|--[a-z0-9-]+)\b|\b(?:run|execute)\s+[`"']?[a-z][a-z0-9_-]+\s+[a-z0-9_.-]+|\b(?:exponential\s+backoff|retry[- ]after|wait\s+\d+\s*(?:s|sec|seconds|ms|min|minutes))\b|\b(?:switch|change|update)\b[^.\n]{0,50}\b(?:endpoint|base\s*url|region|port|version|model)\b)/i;
   const vagueOnlyRe = /\b(?:check\s+your\s+(?:configuration|config|settings|setup)|verify\s+your\s+(?:configuration|config|settings|setup)|contact\s+support|try\s+again\s+later|see\s+(?:the\s+)?documentation)\b/i;
 
   let installMatch = null;
@@ -843,7 +843,7 @@ function analyzeFirstTask(sources) {
             const parts = chain.split('.');
             const root = parts[0].replace(/\(\)$/, '');
             const method = parts[parts.length - 1];
-            if (/^(?:console|process|os|sys|json|JSON|Math|Object|Array|Promise|String|Number|Date|Buffer|fs|path|dotenv|env)$/i.test(root)) continue;
+            if (/^(?:console|process|os|sys|json|JSON|Math|Object|Array|Promise|String|Number|Date|Buffer|fs|path|dotenv|env|Deno|Bun)$/i.test(root)) continue;
             if (nonActionMethods.has(method)) continue;
             if (parts.length === 2 && /^(?:axios|ky|got|ofetch|superagent|http|https)$/i.test(root) && /^(?:create|extend|defaults)$/i.test(method)) continue;
             if (method === 'get' && parts.length < 3 && !/^(?:axios|requests|httpx|http)$/i.test(root)) continue;
