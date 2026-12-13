@@ -178,7 +178,7 @@ test('About reaches its section without falsely marking the homepage as the curr
   await page.click('/writing/');
   assert.equal(page.links[3].getAttribute('aria-current'), 'page');
 });
-test('About and Explore our work scroll smoothly only on intentional same-page visits', async () => {
+test('About and Explore selected work scroll smoothly only on intentional same-page visits', async () => {
   for (const id of ['about', 'selected-work']) {
     const path = '/#' + id;
     const page = setup();
