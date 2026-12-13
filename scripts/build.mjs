@@ -12,6 +12,7 @@ import {loadThumbnails, imageSizes} from './thumbnails.mjs';
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
 const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const contactEmail = escape(studio.email);
 const layout = await read('content/layout.html');
 // Content-based URLs keep repeat visitors on the current CSS/runtime without
 // relying on manual version bumps or a particular host's cache headers.
@@ -166,19 +167,20 @@ for (const page of pages) {
       .replace('{{selectedWriting}}', selectedWriting());
   }
   if (page.id === 'work-with-me') {
+    content = content.replaceAll('{{contactEmail}}', contactEmail);
     content = content.replace('{{serviceOptions}}', services.map(service => `<option value="${escape(service.name)}">${escape(service.name)}</option>`).join(''));
     content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card" id="${escape(service.id)}">${serviceIcon(service.id)}<h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p><ul role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
     content = content.replace('{{serviceQuestions}}', questions.map(question => {
       let answer = escape(question.answer);
       if (question.contact) {
         answer = answer.replace('Fill out the form below', '<a class="external-link" href="#project-enquiry" data-native-link>Fill out the form below</a>')
-          .replace('email us', '<a class="external-link" href="mailto:eda@pushtoprod.studio">email us</a>');
+          .replace('email us', `<a class="external-link" href="mailto:${contactEmail}">email us</a>`);
       }
       return `<details class="service-question"><summary>${escape(question.question)}<svg class="faq-toggle" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></summary><div class="service-answer"><p>${answer}</p></div></details>`;
     }).join('\n'));
   }
   const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === (page.parent || page.id) ? ' aria-current="page"' : ''}><span>${item.label}</span></a>`).join('\n');
-  const values = {content, navigation, year:new Date().getUTCFullYear(), title:escape(page.title), description:escape(page.description), origin, canonical:`${origin}${page.path}`, siteName:escape(studio.name), socialImage:escape(`${origin}${social.image}`), socialAlt:escape(social.alt), socialWidth:social.width, socialHeight:social.height, structuredData:structuredData(page)};
+  const values = {content, navigation, contactEmail, year:new Date().getUTCFullYear(), title:escape(page.title), description:escape(page.description), origin, canonical:`${origin}${page.path}`, siteName:escape(studio.name), socialImage:escape(`${origin}${social.image}`), socialAlt:escape(social.alt), socialWidth:social.width, socialHeight:social.height, structuredData:structuredData(page)};
   const html = (toolTemplates[page.id] || template).replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
   const directory = new URL(`.${page.path}`, root);
   await mkdir(directory, {recursive:true});

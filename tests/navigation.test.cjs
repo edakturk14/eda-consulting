@@ -49,7 +49,7 @@ function setup({automatic = true, onPageReady, mobile = false, reduced = false, 
   const announcement = {textContent:''};
   const metadata = new Map();
   const meta = selector => {
-    if (!metadata.has(selector)) metadata.set(selector, attributeNode({content:'initial',href:'https://www.edatweets.com/'}));
+    if (!metadata.has(selector)) metadata.set(selector, attributeNode({content:'initial',href:'https://pushtoprod.studio/'}));
     return metadata.get(selector);
   };
   const history = {
@@ -99,7 +99,7 @@ function setup({automatic = true, onPageReady, mobile = false, reduced = false, 
           if (route === 'invalid') return null;
           if (selector === '#main') return {childNodes:[{route}]};
           if (selector === '.navigation') return {};
-          return {...attributeNode({content:`Metadata ${route}`,href:`https://www.edatweets.com${route}`}), textContent:JSON.stringify({route})};
+          return {...attributeNode({content:`Metadata ${route}`,href:`https://pushtoprod.studio${route}`}), textContent:JSON.stringify({route})};
         }
       };
     }
@@ -145,7 +145,7 @@ test('page links replace only main content and update URL, title, metadata, and 
   assert.equal(event.defaultPrevented, true);
   assert.equal(page.state.page, '/work-with-us/');
   assert.equal(page.document.title, 'Page /work-with-us/');
-  assert.equal(page.metadata.get('link[rel="canonical"]').getAttribute('href'), 'https://www.edatweets.com/work-with-us/');
+  assert.equal(page.metadata.get('link[rel="canonical"]').getAttribute('href'), 'https://pushtoprod.studio/work-with-us/');
   for (const field of ['title', 'description', 'image']) {
     assert.equal(page.metadata.get(`meta[name="twitter:${field}"]`).getAttribute('content'), 'Metadata /work-with-us/');
   }

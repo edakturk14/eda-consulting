@@ -47,7 +47,8 @@ test('Work with us jumps past the services and testimonials to an enquiry form w
     assert.match(html, /id="enquiry-website" name="website" tabindex="-1" autocomplete="off"/);
     assert.match(html, /id="enquiry-error" role="alert" tabindex="-1" hidden/);
     assert.match(html, /id="enquiry-success" role="status" tabindex="-1" hidden/);
-    assert.match(html, /href="mailto:eda@pushtoprod\.studio">eda@pushtoprod\.studio<\/a>/);
+    const email = path.startsWith('../content/') ? '{{contactEmail}}' : 'hello@pushtoprod.studio';
+    assert.ok(html.includes(`href="mailto:${email}">${email}</a>`), path);
     for (const [, address] of html.matchAll(/href="(mailto:[^"]+)"/g)) assert.ok(!address.includes('?'), 'Email must not prefill a questionnaire, subject, or body');
     assert.doesNotMatch(html, /Share what you’re building|Budget range|name="budget"|Email me about a project|Tell me about your project|services-working|working-together-title|contact-address/);
   }
