@@ -39,11 +39,11 @@ function load(saved, {blocked = false, reduced = false, transition = 'unsupporte
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-test('new visitors and invalid stored values start in midnight dark mode', () => {
+test('new visitors and invalid stored values start in charcoal dark mode', () => {
   for (const initial of [undefined, null, 'dark', 'invalid']) {
     const page = load(initial);
     assert.equal(page.root.dataset.theme, 'dark');
-    assert.equal(page.state.meta, '#060610');
+    assert.equal(page.state.meta, '#171618');
     assert.deepEqual(page.buttons.map(b => b['aria-pressed']), ['false','true']);
   }
 });
@@ -56,7 +56,7 @@ test('an explicit light preference survives navigation and new page loads', () =
 test('the shared HTML starts dark before JavaScript with the correct theme color and selected control', () => {
   const html = readFileSync(require.resolve('../content/layout.html'), 'utf8');
   assert.match(html, /<html[^>]+data-theme="dark"/);
-  assert.match(html, /<meta name="theme-color" content="#060610"/);
+  assert.match(html, /<meta name="theme-color" content="#171618"/);
   assert.match(html, /data-set-theme="dark" aria-pressed="true"/);
   assert.match(html, /data-set-theme="light" aria-pressed="false"/);
 });
@@ -71,10 +71,10 @@ test('selected icon and browser color follow both directions', () => {
   assert.deepEqual(page.buttons.map(b => b['aria-pressed']), ['true','false']);
   page.buttons[1].click();
   assert.deepEqual(page.buttons.map(b => b['aria-pressed']), ['false','true']);
-  assert.equal(page.state.meta, '#060610');
+  assert.equal(page.state.meta, '#171618');
   page.buttons[0].click();
   assert.deepEqual(page.buttons.map(b => b['aria-pressed']), ['true','false']);
-  assert.equal(page.state.saved, 'light'); assert.equal(page.state.meta, '#f3f4f8');
+  assert.equal(page.state.saved, 'light'); assert.equal(page.state.meta, '#faf8f5');
 });
 test('unavailable storage does not stop the theme controls', () => {
   const page = load(null, {blocked:true});
