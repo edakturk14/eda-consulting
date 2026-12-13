@@ -63,7 +63,7 @@ function setup({automatic = true, onPageReady, mobile = false, reduced = false, 
     scrollTo({left,top}) {this.scrollX = left; this.scrollY = top;},
     addEventListener(type,handler) {windowHandlers.set(type,handler);}
   };
-  const targets = new Map(['buidlguidl','about','background-title','work-videos','work-talks'].map(id => [id, {
+  const targets = new Map(['buidlguidl','about','selected-work','background-title','work-videos','work-talks'].map(id => [id, {
     ...attributeNode(), id,
     matches() {return this.getAttribute('tabindex') !== null;},
     closest() {return null;},
@@ -167,6 +167,7 @@ test('About reaches its section without falsely marking the homepage as the curr
   assert.equal(page.state.page, '/');
   assert.equal(page.window.scrollY, 540);
   assert.equal(page.state.targetFocus, 'about');
+  assert.equal(page.document.getElementById('about').scrollOptions.behavior, 'instant');
   assert.equal(page.document.getElementById('about').getAttribute('tabindex'), '-1');
   page.state.targetBlur();
   assert.equal(page.document.getElementById('about').getAttribute('tabindex'), null);
@@ -175,6 +176,25 @@ test('About reaches its section without falsely marking the homepage as the curr
   assert.ok(page.links.every(link => link.getAttribute('aria-current') === null));
   await page.click('/writing/');
   assert.equal(page.links[3].getAttribute('aria-current'), 'page');
+});
+test('About and View selected work scroll smoothly only on intentional same-page visits', async () => {
+  for (const id of ['about', 'selected-work']) {
+    const path = '/#' + id;
+    const page = setup();
+    await page.click(path);
+    const target = page.document.getElementById(id);
+    assert.equal(target.scrollOptions.behavior, 'smooth');
+    assert.equal(page.document.activeElement, target);
+    await page.pop('/', {x:0,y:0});
+    await page.pop(path);
+    assert.equal(target.scrollOptions.behavior, 'instant');
+    assert.equal(page.state.pushes, 1);
+    assert.deepEqual(page.state.requests, []);
+
+    const reduced = setup({reduced:true});
+    await reduced.click(path);
+    assert.equal(reduced.document.getElementById(id).scrollOptions.behavior, 'instant');
+  }
 });
 test('Projects section links animate only intentional same-page jumps and keep history and focus', async () => {
   const page = setup();

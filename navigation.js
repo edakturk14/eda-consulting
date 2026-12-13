@@ -103,7 +103,7 @@
       return target;
     }
   }
-  async function navigate(url, {fromHistory = false, position, sectionJump = false} = {}) {
+  async function navigate(url, {fromHistory = false, position} = {}) {
     const id = ++navigationId;
     const savedFocus = fromHistory ? history.state?.edaFocus : null;
     const replaceContent = pageKey(url) !== pageKey(renderedURL);
@@ -135,10 +135,9 @@
         document.dispatchEvent(new CustomEvent('site:page-ready', {detail:{navigation:true, restoring:fromHistory}}));
         if (announcement) announcement.textContent = document.title;
       }
-      // Enhancements may change page height (for example, the desktop showcase).
-      // User-initiated Projects jumps travel once to the measured sticky offset.
-      // Bookmarks, cross-page positioning and history restoration stay immediate.
-      const target = placePage(url, position, sectionJump && !fromHistory && !replaceContent);
+      // Only user-initiated anchors on the current page scroll smoothly.
+      // Apply the measured sticky offset after page enhancements have run.
+      const target = placePage(url, position, !fromHistory && !replaceContent);
       // History restores the original control, not the section just left behind.
       focusElement((fromHistory ? restoreFocus(savedFocus) : target) || main);
       rememberPosition();
@@ -156,7 +155,7 @@
     const url = destinationFor(link);
     if (!url) return;
     event.preventDefault();
-    return navigate(url, {sectionJump:link.hasAttribute('data-work-section')});
+    return navigate(url);
   });
   const prefetch = event => {
     const url = destinationFor(event.target.closest('a[href]'));

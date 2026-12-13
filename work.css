@@ -32,7 +32,7 @@
   :root.enhanced .work-section-mobile { display:grid; gap:6px; }
   .work-section-mobile label { color:var(--muted); font-size:var(--text-small); }
   .work-section-control { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-8); }
-  .work-section-mobile select { width:100%; min-width:0; min-height:var(--control-target); padding:9px var(--space-12); border:var(--border-subtle); border-radius:var(--radius-control); background:var(--raised-surface); color:var(--ink); font:inherit; font-size:16px; }
+  .work-section-mobile select { width:100%; min-width:0; min-height:var(--control-target); padding:9px var(--space-12); border:var(--border-control); border-radius:var(--radius-control); background:var(--raised-surface); color:var(--ink); font:inherit; font-size:16px; }
   .work-section-go { min-width:44px; min-height:var(--control-target); padding:9px var(--space-12); border:0; border-radius:var(--radius-control); background:var(--work-selected); color:var(--work-blue); font:inherit; font-size:var(--text-meta); cursor:pointer; }
   .work-page .card-inner { height:auto; }
 }
