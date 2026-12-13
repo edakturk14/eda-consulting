@@ -3,21 +3,23 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const escape = s => s.replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-test('the homepage hero publishes the approved intro, headline and description', () => {
+test('the homepage opens with the plain headline and one Work with us action', () => {
   const html = readFileSync('index.html','utf8');
-  assert.match(html, /<p class="eyebrow">Push to Prod Studio<\/p>\s*<h1 id="home-title">/);
-  assert.ok(html.includes('<h1 id="home-title">We help technical companies explain their products, reach developers, and grow.</h1>'));
-  assert.ok(html.includes('<p>We work with founders and their teams on product communications, technical content, developer experience, and community growth.</p>'));
+  const [, hero] = html.match(/<section class="home-intro"[^>]*>([\s\S]*?)<\/section>/);
+  assert.ok(hero.includes('<h1 id="home-title">We help technical companies explain <span class="together">their products,</span> <span class="reach">reach developers,</span> and grow.</h1>'));
+  assert.doesNotMatch(hero, /<p\b|class="eyebrow"/);
+  assert.equal((hero.match(/<(?:a|button)\b/g) || []).length, 1);
+  assert.match(hero, /<a [^>]*href="\/work-with-us\/"[^>]*>Work with us/);
   assert.equal(html.split('href="/work-with-us/">Work with us').length - 1, 2);
-  assert.ok(html.includes('href="/work-with-us/#services-title">View all services'));
-  assert.ok(html.includes('href="#selected-work">Explore selected work'));
+  assert.match(html, /id="home-intro"[\s\S]*id="how-we-can-help"[\s\S]*id="selected-work"/);
+  assert.ok(html.includes('href="/work/">View all work'));
 });
 
 test('About keeps the full founder introduction and logo heading, without links', () => {
   const html = readFileSync('index.html','utf8');
   const [, about] = html.match(/<section class="home-background"[^>]*>([\s\S]*?)<\/section>/);
   assert.doesNotMatch(about, /<a\b/);
-  assert.ok(about.includes('id="about-teams-title">Teams I’ve worked with</h3>'));
+  assert.ok(about.includes('id="about-teams-title">Worked with</h3>'));
   const bio = [...about.matchAll(/<p>([^<]+)<\/p>/g)].map(([, paragraph]) => paragraph.replaceAll('&amp;', '&'));
   assert.deepEqual(bio, [
     "Hey, I’m Eda! I’m the founder of Push to Prod Studio.",
@@ -28,25 +30,29 @@ test('About keeps the full founder introduction and logo heading, without links'
   ]);
 });
 
-test('Home links each project image and title together and retains the individual actions', async () => {
+test('Home links each project image and title together with a short caption', async () => {
   const {items} = await import('../content/gallery.mjs');
   const html = readFileSync('index.html','utf8');
   const cards = [...html.matchAll(/<article class="home-project" data-project-card aria-labelledby="home-project-([^"]+)">([\s\S]*?)<\/article>/g)];
   assert.deepEqual(cards.map(match => match[1]), ['batches','web2-web3','chatgpt-question']);
-  const descriptions = {
-    batches:'A hands-on developer program where participants build Ethereum applications and contribute to open source. 24 cohorts and 200+ graduates.',
-    'chatgpt-question':'An illustrated explanation of how ChatGPT processes a question, from tokenization to generating a response.',
+  const captions = {
+    batches:'Developer program · 24 cohorts',
+    'web2-web3':'Video series · 15 episodes',
+    'chatgpt-question':'Illustrated article',
   };
   for (const [,id,card] of cards) {
     const item = items.find(p => p.id === id);
-    const [, main, actions] = card.match(/<a class="home-project-main" ([\s\S]*?)<\/a>[\s\S]*?<div class="home-project-links">([\s\S]*?)<\/div>/);
+    const [, main] = card.match(/<a class="home-project-main" ([\s\S]*?)<\/a>/);
     assert.ok(main.includes(`href="${escape(item.links[0][1])}"`));
     assert.ok(main.includes(`aria-labelledby="home-project-${id}"`));
     assert.ok(main.includes(`alt="${escape(item.alt)}"`));
-    assert.ok(main.includes(`<h3 id="home-project-${id}">${escape(item.title)}</h3>`));
-    assert.ok(card.includes(`<p>${escape(descriptions[id] || item.description)}</p>`));
-    const destinations = [...actions.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+) <span/g)];
-    assert.deepEqual(destinations.map(([,url,label]) => [label,url]), item.links.map(pair => pair.map(escape)));
+    const [, titleId, title] = main.match(/<h3 id="([^"]+)">([\s\S]*?)<\/h3>/);
+    assert.equal(titleId, `home-project-${id}`);
+    assert.equal(title.replace(/<[^>]+>/g, '').trim(), escape(item.title));
+    const labels = [...card.matchAll(/<span class="project-type">([^<]+)<\/span>/g)];
+    assert.deepEqual(labels.map(match => match[1]), [captions[id]]);
+    assert.equal((card.match(/<a\b/g) || []).length, 1);
+    assert.doesNotMatch(card, /<p\b|home-project-links/);
     assert.equal((card.match(/<img /g) || []).length, 1);
     assert.ok(!/\shidden(?:\s|>|=)/.test(card));
   }

@@ -5,6 +5,7 @@ import {items, workGroups} from '../content/gallery.mjs';
 import {featuredWriting, featuredIDs, archiveWriting, subscriptionURL, writingFilter} from '../content/writing.mjs';
 import {origin, pages, studio} from '../content/site.mjs';
 import {services, questions} from '../content/services.mjs';
+import {serviceIcon, linkArrow} from '../content/home-icons.mjs';
 import {social, structuredData, llmsText} from '../content/seo.mjs';
 import {loadThumbnails, imageSizes} from './thumbnails.mjs';
 
@@ -75,24 +76,28 @@ function writingMetadata(item, featured = false, archive = false) {
 
 function homeProjects() {
   const projects = [
-    {id:'batches'},
-    {id:'web2-web3'},
-    {id:'chatgpt-question', description:'An illustrated explanation of how ChatGPT processes a question, from tokenization to generating a response.'},
+    {id:'batches', type:'Developer program · 24 cohorts'},
+    {id:'web2-web3', type:'Video series · 15 episodes'},
+    {id:'chatgpt-question', type:'Illustrated article'},
   ];
-  // The homepage uses a 960px canvas, 24px gaps and three, two or one column.
-  const sizes = '(min-width: 1056px) 304px, (min-width: 900px) calc((100vw - 144px) / 3), (min-width: 701px) calc((100vw - 120px) / 2), calc(100vw - 48px)';
+  // Three equal columns on desktop and a swipeable row on small screens.
+  const sizes = '(min-width: 1056px) 304px, (min-width: 701px) calc((100vw - 144px) / 3), calc(88vw - 42px)';
   const image = item => {
     const candidates = thumbnails.get(item.image);
     const first = candidates?.[0];
     const responsive = first ? ` srcset="${escape(candidates.map(candidate => `/${candidate.path} ${candidate.width}w`).join(', '))}" sizes="${sizes}" width="${first.width}" height="${first.height}"` : '';
     return `<img src="/${escape(first?.path || item.image)}"${responsive} alt="${escape(item.alt)}" loading="lazy" decoding="async" />`;
   };
-  const links = item => item.links.map(([label,url]) => external(url, `${escape(label)} <span aria-hidden="true">↗</span>`, 'external-link')).join(' ');
-  const cards = projects.map(({id, description}) => {
+  const cards = projects.map(({id, type}) => {
     const item = items.find(project => project.id === id);
     const titleID = `home-project-${id}`;
-    const main = `<a class="home-project-main" href="${escape(item.links[0][1])}" target="_blank" rel="noopener noreferrer" aria-labelledby="${titleID}"><div class="home-project-image">${image(item)}</div><h3 id="${titleID}">${escape(item.title)}</h3></a>`;
-    return `<article class="home-project" data-project-card aria-labelledby="${titleID}">${main}<p>${escape(description || item.description || item.meta)}</p><div class="home-project-links">${links(item)}</div></article>`;
+    return `<article class="home-project" data-project-card aria-labelledby="${titleID}">
+      <a class="home-project-main" href="${escape(item.links[0][1])}" target="_blank" rel="noopener noreferrer" aria-labelledby="${titleID}">
+        <div class="home-project-image">${image(item)}</div>
+        <div class="home-project-title"><h3 id="${titleID}">${escape(item.title)}</h3>${linkArrow}</div>
+        <span class="project-type">${escape(type)}</span>
+      </a>
+    </article>`;
   }).join('\n');
   return `<section class="home-work" id="selected-work" aria-labelledby="home-work-title" tabindex="-1"><div class="home-work-heading"><h2 class="home-section-title" id="home-work-title">Selected work</h2><a class="external-link home-all-work" href="/work/">View all work <span aria-hidden="true">↗</span></a></div><div class="home-projects-grid">${cards}</div></section>`;
 }
@@ -154,7 +159,9 @@ const navigationPages = [
 for (const page of pages) {
   let content = ['home', 'work-with-me', 'release-brief', 'docs-readiness'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
   if (page.id === 'home') {
-    const offers = services.map(service => `        <article><h3><a href="/work-with-us/#${escape(service.id)}">${escape(service.name)}</a></h3><p>${escape(service.short)}</p></article>`).join('\n');
+    const offers = services.map(({id, homeLabel, homeSummary}) =>
+      `        <a href="/work-with-us/#${escape(id)}">${serviceIcon(id)}<h3>${escape(homeLabel)}</h3><p>${escape(homeSummary)}</p></a>`
+    ).join('\n');
     content = content.replace('{{homeServices}}', offers)
       .replace('{{homeProjects}}', homeProjects())
       .replace('{{selectedWriting}}', selectedWriting());
@@ -162,7 +169,7 @@ for (const page of pages) {
   if (page.id === 'work-with-me') {
     content = content.replaceAll('{{contactEmail}}', contactEmail);
     content = content.replace('{{serviceOptions}}', services.map(service => `<option value="${escape(service.name)}">${escape(service.name)}</option>`).join(''));
-    content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card" id="${escape(service.id)}"><h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p><ul role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
+    content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card" id="${escape(service.id)}">${serviceIcon(service.id)}<h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p><ul role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
     content = content.replace('{{serviceQuestions}}', questions.map(question => {
       let answer = escape(question.answer);
       if (question.contact) {
