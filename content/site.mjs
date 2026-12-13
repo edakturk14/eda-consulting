@@ -2,6 +2,7 @@
 export const origin = 'https://www.edaakturk.com';
 export const studio = {
   name:'Push to Prod Studio',
+  email:'hello@pushtoprod.studio',
   description:'We help technical companies explain their products, reach developers, and grow.',
 };
 export const pages = [

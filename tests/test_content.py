@@ -153,7 +153,7 @@ class ContentTests(unittest.TestCase):
             self.assertEqual("required" in control.attributes, name not in ("service", "timeline"))
         fallback = next(e for e in self.services.elements if e.has_class("enquiry-fallback"))
         email, = [e for e in self.services.elements if e.tag == "a" and e.inside(fallback)]
-        self.assertEqual(email.text.strip(), "eda@pushtoprod.studio")
+        self.assertEqual(email.text.strip(), "hello@pushtoprod.studio")
         self.assertEqual(email.attributes["href"], "mailto:" + email.text.strip())
 
     def test_docs_readiness_beta(self):

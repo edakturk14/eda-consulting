@@ -1,13 +1,14 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {Readable} = require('node:stream');
+const sender = 'Push to Prod Studio <forms@notify.pushtoprod.studio>';
 const valid = {name:'Preview tester', email:'test@example.com', company:'Example team', service:'Technical Content & Education', timeline:'', message:'A contact form test.', website:'', submissionId:'01234567-89ab-4def-8abc-0123456789ab'};
 
 async function setup(options = {}) {
   const {createContactHandler} = await import('../api/contact.mjs');
   const sent = [];
   const handler = createContactHandler({
-    env:{RESEND_API_KEY:'test-only-key', RESEND_FROM_EMAIL:'Website <contact@example.com>'},
+    env:{RESEND_API_KEY:'test-only-key', RESEND_FROM_EMAIL:sender},
     fetch:async (url, options) => {sent.push({url, ...options, email:JSON.parse(options.body)}); return {ok:true, json:async () => ({id:'test-receipt'})};},
     ...options
   });
@@ -22,14 +23,15 @@ async function setup(options = {}) {
   return {request, sent};
 }
 
-test('sends plain text only to Eda, with the visitor as reply-to and no exposed credentials', async () => {
-  const s = await setup();
-  const result = await s.request({...valid, name:'  Preview tester  ', to:'attacker@example.com', html:'<script>bad()</script>'});
+test('sends plain text to the studio from the configured sender with the visitor as reply-to', async () => {
+  const s = await setup({env:{RESEND_API_KEY:'test-only-key', RESEND_FROM_EMAIL:sender, VERCEL_ENV:'production'}});
+  const result = await s.request({...valid, name:'  Preview tester  ', to:'attacker@example.com', from:'other@example.com', reply_to:'other@example.com', html:'<script>bad()</script>'});
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, {ok:true});
   assert.equal(s.sent.length, 1);
   assert.equal(s.sent[0].url, 'https://api.resend.com/emails');
-  assert.deepEqual(s.sent[0].email.to, ['edakturk96@gmail.com']);
+  assert.equal(s.sent[0].email.from, sender);
+  assert.deepEqual(s.sent[0].email.to, ['hello@pushtoprod.studio']);
   assert.equal(s.sent[0].email.reply_to, valid.email);
   assert.equal(s.sent[0].email.subject, `Website enquiry: ${valid.service}`);
   assert.equal(s.sent[0].email.html, undefined);
@@ -121,7 +123,7 @@ test('limits concurrent sends to five per client per 15 minutes and then expires
 });
 
 test('uses Vercel client IPs but ignores spoofed forwarded headers locally', async () => {
-  const env = {RESEND_API_KEY:'test-only-key', VERCEL:'1'};
+  const env = {RESEND_API_KEY:'test-only-key', RESEND_FROM_EMAIL:sender, VERCEL:'1'};
   const s = await setup({env});
   for (let i = 0; i < 5; i++) await s.request(valid,{headers:{'content-type':'application/json','x-forwarded-for':'192.0.2.1'}});
   assert.equal((await s.request(valid,{headers:{'content-type':'application/json','x-forwarded-for':'192.0.2.1'}})).status,429);
@@ -140,15 +142,18 @@ test('keeps retries idempotent while allowing an edited message to use a new key
   assert.notEqual(s.sent[0].headers['Idempotency-Key'], s.sent[2].headers['Idempotency-Key']);
 });
 
-test('fails closed when credentials or the production sender are missing', async () => {
-  for (const env of [{}, {RESEND_API_KEY:'test-only-key', VERCEL_ENV:'production'}]) {
+test('requires an API key and explicit sender in every environment', async () => {
+  for (const env of [
+    {RESEND_FROM_EMAIL:sender},
+    {RESEND_API_KEY:'test-only-key'},
+    {RESEND_API_KEY:'test-only-key', VERCEL_ENV:'production'},
+    {RESEND_API_KEY:'test-only-key', VERCEL_ENV:'preview'},
+    {RESEND_API_KEY:'test-only-key', RESEND_FROM_EMAIL:'  '}
+  ]) {
     const s = await setup({env});
     assert.equal((await s.request()).status,503);
     assert.equal(s.sent.length,0);
   }
-  const preview = await setup({env:{RESEND_API_KEY:'test-only-key', VERCEL_ENV:'preview'}});
-  assert.equal((await preview.request()).status,200);
-  assert.match(preview.sent[0].email.from, /onboarding@resend\.dev/);
 });
 
 test('never claims success for a rejected, failed, timed-out or malformed Resend response', async () => {

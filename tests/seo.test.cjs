@@ -104,8 +104,8 @@ test('identity and service data describe the visible person and existing service
     assert.ok(content.replace(/<[^>]*>/g, '').includes(question.answer), 'Answers remain in static HTML without JavaScript');
   }
   assert.match(faq, /href="#project-enquiry" data-native-link>Fill out the form below<\/a>/);
-  assert.ok(faq.includes('href="mailto:eda@pushtoprod.studio">email us</a>'));
-  assert.ok(visible.includes('href="mailto:eda@pushtoprod.studio">eda@pushtoprod.studio</a>'));
+  assert.ok(faq.includes('href="mailto:hello@pushtoprod.studio">email us</a>'));
+  assert.ok(visible.includes('href="mailto:hello@pushtoprod.studio">hello@pushtoprod.studio</a>'));
   const faqData = graph(html).find(node => node['@type'] === 'FAQPage');
   assert.equal(faqData['@id'], graph(html)[0].hasPart['@id']);
   assert.equal(faqData.isPartOf['@id'], graph(html)[0]['@id']);

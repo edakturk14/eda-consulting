@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {services} from '../content/services.mjs';
+import {studio} from '../content/site.mjs';
 
-const recipient = 'edakturk96@gmail.com';
 const serviceNames = new Set([...services.map(service => service.name), 'Something else']);
 const bodyLimit = 32768;
 const windowMs = 15 * 60 * 1000;
@@ -63,7 +63,7 @@ export function createContactHandler({env = process.env, fetch:send = globalThis
     if (fields.service && !serviceNames.has(fields.service)) errors.service = 'Please select a service.';
     if (typeof body.submissionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.submissionId)) return json(response, 400, {ok:false, error:'Please reload the form and try again.'});
     if (Object.keys(errors).length) return json(response, 400, {ok:false, error:'Please check the highlighted fields.', errors});
-    const from = env.RESEND_FROM_EMAIL || (env.VERCEL_ENV !== 'production' ? 'Eda Akturk website <onboarding@resend.dev>' : '');
+    const from = env.RESEND_FROM_EMAIL?.trim();
     if (!env.RESEND_API_KEY || !from) return json(response, 503, {ok:false, error:'The form is temporarily unavailable. Please email us directly.'});
     const timestamp = now();
     for (const [key, entry] of attempts) if (entry.expires <= timestamp) attempts.delete(key);
@@ -82,7 +82,7 @@ export function createContactHandler({env = process.env, fetch:send = globalThis
       const result = await send('https://api.resend.com/emails', {
         method:'POST',
         headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`, 'Content-Type':'application/json', 'Idempotency-Key':`enquiry-${idempotency}`},
-        body:JSON.stringify({from, to:[recipient], reply_to:fields.email, subject:fields.service ? `Website enquiry: ${fields.service}` : 'Website enquiry', text:`Name: ${fields.name}\nEmail: ${fields.email}\nCompany: ${fields.company}\nWhat you need: ${fields.service || 'Not supplied'}\nTimeline: ${fields.timeline || 'Not supplied'}\n\nMessage:\n${fields.message}`}),
+        body:JSON.stringify({from, to:[studio.email], reply_to:fields.email, subject:fields.service ? `Website enquiry: ${fields.service}` : 'Website enquiry', text:`Name: ${fields.name}\nEmail: ${fields.email}\nCompany: ${fields.company}\nWhat you need: ${fields.service || 'Not supplied'}\nTimeline: ${fields.timeline || 'Not supplied'}\n\nMessage:\n${fields.message}`}),
         signal:AbortSignal.timeout(10000)
       });
       if (!result.ok) return json(response, 502, {ok:false, error:'Your message couldn’t be sent. Please try again or email us directly.'});

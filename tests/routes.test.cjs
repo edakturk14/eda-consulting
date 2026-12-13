@@ -19,7 +19,7 @@ test('primary navigation distinguishes the services section from the top of Work
     const links = [...nav.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
     assert.deepEqual(links.map(([, href, body]) => [body.replace(/<[^>]*>/g, '').trim(), href]), expected, page.path);
     const footer = html.match(/<footer class="sidebar-footer"[^>]*>[\s\S]*?<\/footer>/)[0];
-    assert.ok(footer.includes('href="mailto:eda@pushtoprod.studio"'), page.path);
+    assert.ok(footer.includes('href="mailto:hello@pushtoprod.studio"'), page.path);
     assert.ok(!html.includes('edakturk19@gmail.com'), page.path);
   }
 });

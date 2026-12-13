@@ -44,15 +44,15 @@ Use `npm run build` as the build command and the repository root as the static o
 
 ## Contact form
 
-The form requires name, email, company and message. Service and timeline are optional. The fixed temporary recipient is `edakturk96@gmail.com`. Public email links use `eda@pushtoprod.studio`.
+The form sends enquiries to `hello@pushtoprod.studio` and sets Reply-To to the visitor’s email address. The recipient, footer, FAQ and direct email link all use `studio.email` in `content/site.mjs`. Name, email, company and message are required. Service and timeline are optional.
 
-Configure server-only environment variables on this website’s **new** hosting project:
+Configure both server-only variables in each environment that sends mail.
 
 | Variable | Purpose |
 | --- | --- |
-| `RESEND_API_KEY` | Resend sending key; never commit it or expose it in browser code. |
-| `RESEND_FROM_EMAIL` | Explicit sender required in Production; currently `Eda Akturk website <onboarding@resend.dev>` for the approved temporary recipient. |
+| `RESEND_API_KEY` | Use a sending key with access to the verified domain. Keep it out of the repository and browser code. |
+| `RESEND_FROM_EMAIL` | Use `Push to Prod Studio <forms@notify.pushtoprod.studio>` in production. |
 
-The `onboarding@resend.dev` test sender can send only to the Resend account owner, the approved temporary recipient above. Production must configure it explicitly; the automatic fallback is local/preview only. Replacing it with a sender on an independently verified Resend domain remains a later action. No mail-related DNS change is part of this setup, and no real email is sent by the automated test suite.
+Deploy again after changing Vercel environment variables. Without both settings, the form directs visitors to the email link. The automated tests use a mock Resend client and send no email.
 
 The UI shows success only after provider acceptance. Honeypot validation, bounded requests, idempotency and a best-effort limit of five valid attempts per client IP per 15 minutes protect the endpoint. The rate limit is per warm function instance, not a distributed quota. No Cloudflare or Turnstile setup is required.
