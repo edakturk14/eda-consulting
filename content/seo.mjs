@@ -33,7 +33,7 @@ export function structuredData(page) {
     description:page.description,
     inLanguage:'en',
     isPartOf:{'@id':websiteID},
-    about:{'@id':['home', 'work-with-me', 'release-brief'].includes(page.id) ? studioID : personID},
+    about:{'@id':['home', 'work-with-me', 'release-brief', 'docs-readiness'].includes(page.id) ? studioID : personID},
   };
   // Every route is understandable on its own, with the same linked identity.
   const graph = [webpage, {

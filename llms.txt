@@ -15,6 +15,7 @@
 - [Eda Akturk’s Experience | Push to Prod Studio](https://www.edaakturk.com/experience/): Explore the work of our founder, Eda Akturk, at Hyperlane, BuidlGuidl, the World Bank Group, Cisco, and GE.
 - [Developer Programs, Demos & Talks | Push to Prod Studio](https://www.edaakturk.com/work/): Explore developer programs, product demos, talks, and workshops by our founder, Eda Akturk, including BuidlGuidl Batches, The Builder Show, and work at Hyperlane.
 - [Release Brief | Push to Prod Studio](https://www.edaakturk.com/work/release-brief/): Turn a public GitHub repository, release, or pull request into a developer marketing brief with a launch checklist and sources.
+- [Docs Readiness Check | Push to Prod Studio](https://www.edaakturk.com/work/docs-readiness/): Check a public documentation URL for llms.txt, clean Markdown, copy-paste quickstarts, page structure, and agent extras.
 - [Writing by Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/writing/): Read articles and tutorials about AI, crypto, marketing, and technology by Eda Akturk. Browse selected writing and subscribe on Substack.
 - [Work with us | Push to Prod Studio](https://www.edaakturk.com/work-with-us/): Work with Push to Prod Studio on technical content, developer relations, product launches, developer onboarding, and hands-on training.
 

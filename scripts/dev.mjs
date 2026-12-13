@@ -23,6 +23,10 @@ const server = createServer(async (request, response) => {
       const {default:contact} = await import('../api/contact.mjs');
       return await contact(request, response);
     }
+    if (pathname === '/api/docs-check') {
+      const {default:docsCheck} = await import('../api/docs-check.mjs');
+      return await docsCheck(request, response);
+    }
     if (!['GET', 'HEAD'].includes(request.method)) {
       response.writeHead(405, {Allow:'GET, HEAD'}).end();
       return;
