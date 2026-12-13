@@ -95,11 +95,12 @@
     } else {
       let target;
       try {target = url.hash && document.getElementById(decodeURIComponent(url.hash.slice(1)));} catch {}
-      if (target) target.scrollIntoView({
-        behavior:smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant',
-        block:'start'
-      });
-      else window.scrollTo({left:0, top:0, behavior:'instant'});
+      if (target) {
+        // Keep nearby anchors easy to follow without sweeping through several screens.
+        const animate = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          && Math.abs(target.getBoundingClientRect().top) <= 1.5 * window.innerHeight;
+        target.scrollIntoView({behavior:animate ? 'smooth' : 'instant', block:'start'});
+      } else window.scrollTo({left:0, top:0, behavior:'instant'});
       return target;
     }
   }

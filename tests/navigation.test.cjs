@@ -58,13 +58,14 @@ function setup({automatic = true, onPageReady, mobile = false, reduced = false, 
     pushState(value, _, href) {this.state = value; address = new URL(href); state.pushes++;}
   };
   const window = {
-    history, scrollX:0, scrollY:0,
+    history, scrollX:0, scrollY:0, innerHeight:800,
     matchMedia() {return {matches:reduced};},
     scrollTo({left,top}) {this.scrollX = left; this.scrollY = top;},
     addEventListener(type,handler) {windowHandlers.set(type,handler);}
   };
   const targets = new Map(['buidlguidl','about','selected-work','background-title','work-videos','work-talks'].map(id => [id, {
     ...attributeNode(), id,
+    getBoundingClientRect() {return {top:540 - window.scrollY};},
     matches() {return this.getAttribute('tabindex') !== null;},
     closest() {return null;},
     scrollIntoView(options) {this.scrollOptions = options; window.scrollY = 540;},
@@ -212,6 +213,18 @@ test('Projects section links animate only intentional same-page jumps and keep h
   assert.equal(page.window.scrollY, 700);
   assert.equal(page.state.pushes, 3);
   assert.deepEqual(page.state.requests, ['/work/']);
+});
+test('distant sections in either direction skip the animated scroll and receive focus', async () => {
+  for (const top of [3100, -2400]) {
+    const page = setup();
+    await page.click('/work/');
+    const target = page.document.getElementById('work-talks');
+    target.getBoundingClientRect = () => ({top});
+    await page.click('/work/#work-talks', {section:true});
+    assert.equal(target.scrollOptions.behavior, 'instant');
+    assert.equal(page.document.activeElement, target);
+    assert.equal(page.state.pushes, 2);
+  }
 });
 test('Projects reduced-motion jumps and cross-page bookmarks are immediate', async () => {
   const page = setup({reduced:true});
