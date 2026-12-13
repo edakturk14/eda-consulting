@@ -21,8 +21,8 @@ export const originalWriting = items.filter(item => item.section === 'writing').
 }));
 export const featuredWriting = featuredIDs.map(id => originalWriting.find(item => item.id === id));
 export const additionalWriting = JSON.parse(readFileSync(new URL('./writing-posts.json', import.meta.url), 'utf8'));
-// Selected writing is a spotlight, not a separate collection: every post also
-// belongs in the archive so its topic filters can find it.
+// Keep selected posts in the source for topic filters and existing bookmarks.
+// The default archive omits them because they appear in the carousel above.
 export const archiveWriting = [...originalWriting, ...additionalWriting]
   .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 

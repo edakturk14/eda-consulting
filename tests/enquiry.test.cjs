@@ -67,6 +67,16 @@ test('submits successfully without AbortSignal.any or AbortSignal.timeout', asyn
   assert.equal(s.timers.size,0);
 });
 
+test('visitors can send an enquiry without selecting a service or timeline', async () => {
+  const s = setup();
+  s.fields.service = '';
+  await s.submit();
+  assert.equal(s.success.hidden, false);
+  const body = JSON.parse(s.requests[0].body);
+  assert.equal(body.service, '');
+  assert.equal(body.timeline, '');
+});
+
 test('the request timeout preserves entries, restores the button and focuses a useful error', async () => {
   const s = setup({pending:true});
   const submission = s.submit();

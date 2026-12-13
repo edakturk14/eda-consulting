@@ -6,14 +6,14 @@ const source = readFileSync(require.resolve('../work-with-me.js'), 'utf8');
 
 test('services use the supplied introduction and exactly four cards with exact summaries and deliverables', () => {
   const html = readFileSync(require.resolve('../work-with-us/index.html'), 'utf8');
-  assert.match(html, /<p class="services-intro">Technical content, educational resources, and developer programs that help people understand and use your product\.<\/p>/);
-  const services = [...html.matchAll(/<article class="service-card">\s*<h3>(.*?)<\/h3>\s*<p class="service-summary">(.*?)<\/p>\s*<ul role="list">([\s\S]*?)<\/ul>\s*<\/article>/g)]
-    .map(([, title, summary, list]) => [title.replaceAll('&amp;', '&'), summary.replaceAll('&#39;', "'"), [...list.matchAll(/<li>(.*?)<\/li>/g)].map(([, text]) => text.replace(/<[^>]*>/g, ''))]);
+  assert.ok(html.includes('<p class="services-intro">We work directly with your engineers, explore your product, and get familiar with your codebase and documentation. That gives us the context to explain what you’ve built accurately and identify where your users need help.</p>'));
+  const services = [...html.matchAll(/<article class="service-card" id="([^"]+)">\s*<h3>(.*?)<\/h3>\s*<p class="service-summary">(.*?)<\/p>\s*<ul role="list">([\s\S]*?)<\/ul>\s*<\/article>/g)]
+    .map(([, id, title, summary, list]) => [id, title.replaceAll('&amp;', '&'), summary.replaceAll('&#39;', "'"), [...list.matchAll(/<li>(.*?)<\/li>/g)].map(([, text]) => text.replace(/<[^>]*>/g, ''))]);
   assert.deepEqual(services, [
-    ['Technical Content & Education', 'Help technical and non-technical audiences understand complex technology.', ['Articles, tutorials, and newsletters', 'AI explainers and presentations', 'Workshops and internal training']],
-    ['Product Communications', 'Introduce new products and features with clear messaging.', ['Launch messaging and announcements', 'Feature explainers', 'Product demos']],
-    ['Developer Experience', 'Make the path from signup to a working integration easier.', ['Onboarding reviews', 'Documentation and quickstarts', 'Code examples and sample projects']],
-    ['Community & Growth', 'Help developers discover your product and build a community around it.', ['Developer outreach and community programs', 'Event and hackathon planning', 'Technical talks and workshops']]
+    ['product-communications', 'Product Communications', 'We help you introduce new products and features, explain why they matter, and reach the right audience.', ['Launch messaging and announcements', 'Feature explainers', 'Product demos']],
+    ['technical-content', 'Technical Content & Education', 'We turn the knowledge inside your engineering team into articles, tutorials, videos, and workshops that people can learn from.', ['Articles, tutorials, and newsletters', 'AI explainers and presentations', 'Workshops and internal training']],
+    ['developer-experience', 'Developer Experience', 'We identify where developers get stuck and improve the documentation, examples, and onboarding experience that take them from signup to their first working integration.', ['Onboarding reviews', 'Documentation and quickstarts', 'Code examples and sample projects']],
+    ['community-growth', 'Community & Growth', 'We help you reach developers, give them reasons to try your product, and build programs that keep them involved.', ['Developer outreach and community programs', 'Event and hackathon planning', 'Technical talks and workshops']]
   ]);
   assert.equal([...html.matchAll(/class="service-card"/g)].length, 4);
   const section = html.match(/<section class="services-grid"[\s\S]*?<\/section>/)[0];
@@ -26,24 +26,28 @@ test('Work with us jumps past the services and testimonials to an enquiry form w
     const sections = ['class="services-header"', 'class="services-grid"', 'class="services-invitation"', 'class="testimonials"', 'id="project-enquiry"'];
     const positions = sections.map(section => html.indexOf(section));
     assert.ok(positions.every((position, i) => position >= 0 && (i === 0 || position > positions[i - 1])), `Incorrect section order: ${path}`);
-    assert.match(html, /<div class="services-invitation">\s*<a href="#project-enquiry" data-native-link>Have something else in mind\? ↓<\/a>\s*<\/div>/);
+    assert.match(html, /<div class="services-invitation">\s*<a href="#project-enquiry" data-native-link>Have something else in mind\?<\/a>\s*<\/div>/);
+    assert.ok(html.includes('class="testimonials" id="all-testimonials"'));
+    assert.ok(html.includes('id="enquiry-title" data-enquiry-prompt>Tell us what you’re building.</h2>'));
+    assert.ok(html.includes('<label for="enquiry-service">What you need <span>(optional)</span></label>'));
+    assert.ok(html.includes('<label for="enquiry-message">What are you building, and where could you use our help?</label>'));
     const ctas = [...html.matchAll(/<a class="[^"]*\bproject-cta\b[^"]*" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)];
-    assert.deepEqual(ctas.map(([, href, label]) => [href, label]), [['#project-enquiry','Send a message']]);
-    assert.match(html, /href="#project-enquiry" data-native-link>Send a message<\/a>/);
+    assert.deepEqual(ctas.map(([, href, label]) => [href, label]), [['#project-enquiry','Tell us what you’re building']]);
+    assert.match(html, /href="#project-enquiry" data-native-link>Tell us what you’re building<\/a>/);
     assert.equal([...html.matchAll(/id="project-enquiry"/g)].length, 1, 'Replace the existing enquiry instead of duplicating it');
     assert.match(html, /<section[^>]*id="project-enquiry"[^>]*tabindex="-1"/);
-    assert.match(html, /<h3 id="contact-title" data-enquiry-prompt>Let’s discuss your project<\/h3>\s*<form/);
+    assert.match(html, /<h3 id="contact-title" class="sr-only" data-enquiry-prompt>Let’s discuss your project<\/h3>\s*<form/);
     assert.match(html, /<form[^>]+action="\/api\/contact" method="post"/);
     for (const name of ['name', 'email', 'company', 'service', 'timeline', 'message']) {
       assert.match(html, new RegExp(`<label for="enquiry-${name}">`));
       const control = html.match(new RegExp(`<(?:input|select|textarea)\\b[^>]*id="enquiry-${name}"[^>]*>`))[0];
       assert.match(control, new RegExp(`name="${name}"`));
-      assert.equal(/\brequired\b/.test(control), name !== 'timeline');
+      assert.equal(/\brequired\b/.test(control), !['service', 'timeline'].includes(name));
     }
     assert.match(html, /id="enquiry-website" name="website" tabindex="-1" autocomplete="off"/);
     assert.match(html, /id="enquiry-error" role="alert" tabindex="-1" hidden/);
     assert.match(html, /id="enquiry-success" role="status" tabindex="-1" hidden/);
-    assert.match(html, /href="mailto:edakturk19@gmail\.com">edakturk19@gmail\.com<\/a>/);
+    assert.match(html, /href="mailto:eda@pushtoprod\.studio">eda@pushtoprod\.studio<\/a>/);
     for (const [, address] of html.matchAll(/href="(mailto:[^"]+)"/g)) assert.ok(!address.includes('?'), 'Email must not prefill a questionnaire, subject, or body');
     assert.doesNotMatch(html, /Share what you’re building|Budget range|name="budget"|Email me about a project|Tell me about your project|services-working|working-together-title|contact-address/);
   }

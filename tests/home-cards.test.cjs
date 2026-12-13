@@ -5,23 +5,25 @@ const escape = s => s.replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;
 
 test('the homepage hero publishes the approved intro, headline and description', () => {
   const html = readFileSync('index.html','utf8');
-  assert.match(html, /<p class="eyebrow">Push to Prod Studio, by Eda Akturk<\/p>\s*<h1 id="home-title">/);
-  assert.ok(html.includes('id="history-title">I’ve worked with</h2>'));
-  const [, heading] = html.match(/<h1 id="home-title">([^]*?)<\/h1>/);
-  assert.equal(heading.replace(/<[^>]+>/g, ''), 'Making complicated technology easier to understand.');
-  assert.equal(heading, '<span class="home-title-line">Making complicated technology</span> <span class="home-title-line">easier to understand.</span>');
-  assert.match(html, /<\/h1>\s*<div class="bio">\s*<p>Technical content, education, and community growth for companies and organizations\.<\/p>/);
+  assert.match(html, /<p class="eyebrow">Push to Prod Studio<\/p>\s*<h1 id="home-title">/);
+  assert.ok(html.includes('<h1 id="home-title">We help technical companies explain their products, reach developers, and grow.</h1>'));
+  assert.ok(html.includes('<p>We work with founders and their teams on product communications, technical content, developer experience, and community growth.</p>'));
+  assert.ok(html.includes('href="/work-with-us/#project-enquiry">Work with us'));
+  assert.ok(html.includes('href="#selected-work">Explore our work'));
 });
 
-test('About preserves the four-paragraph founder bio', () => {
+test('About keeps the full founder introduction and logo heading, without links', () => {
   const html = readFileSync('index.html','utf8');
   const [, about] = html.match(/<section class="home-background"[^>]*>([\s\S]*?)<\/section>/);
+  assert.doesNotMatch(about, /<a\b/);
+  assert.ok(about.includes('id="about-teams-title">Teams I’ve worked with</h3>'));
   const bio = [...about.matchAll(/<p>([^<]+)<\/p>/g)].map(([, paragraph]) => paragraph.replaceAll('&amp;', '&'));
   assert.deepEqual(bio, [
-    "Hey, I’m Eda! I'm the founder of Push to Prod Studio. I started as a software developer and now help people understand and use technology. I work with founders and teams across content, developer experience, and community to make complicated technology clear and approachable.",
-    "Before starting the studio, I worked at Cisco and the World Bank Group. At the World Bank Group’s Technology & Innovation Lab, I worked on AI and blockchain projects. At BuidlGuidl, I co-created a 15-part video guide to building on Ethereum and helped launch BuidlGuidl Batches, where developers build applications together and contribute to open source. The program has since run 24 cohorts, with over 200 graduates.",
-    "I later joined Hyperlane as its first developer relations hire. My work covered documentation, developer education, and product launches before expanding into product and partner engineering.",
-    "I’ve been writing online since 2021 and now publish on Substack about AI, technology, and marketing. I write for both technical and non-technical readers, making complicated topics understandable to someone encountering them for the first time.",
+    "Hey, I’m Eda! I’m the founder of Push to Prod Studio.",
+    "I started my career as a software developer. Today, I work with founders and their teams to make technical products easier to understand and use.",
+    "I joined Hyperlane as its first developer relations hire. I led the work on our developer docs, taught workshops, and helped launch new products. I later moved into product and partner engineering, working directly with the teams integrating Hyperlane.",
+    "Before that, I worked at Cisco and the World Bank Group. At BuidlGuidl, I co-created a 15-part video series on building with Ethereum and helped launch BuidlGuidl Batches, where developers build apps together and contribute to open source. The program has since run 24 cohorts with over 200 graduates.",
+    "I started Push to Prod to work with founders who care as much about how people experience their products as they do about the technology behind them.",
   ]);
 });
 
@@ -31,8 +33,8 @@ test('Home links each project image and title together and retains the individua
   const cards = [...html.matchAll(/<article class="home-project" data-project-card aria-labelledby="home-project-([^"]+)">([\s\S]*?)<\/article>/g)];
   assert.deepEqual(cards.map(match => match[1]), ['batches','web2-web3','chatgpt-question']);
   const descriptions = {
-    batches:'Helped launch and run an Ethereum program with 24 cohorts and 200+ graduates.',
-    'chatgpt-question':'A step-by-step look at how ChatGPT turns a prompt into an answer, one token at a time.',
+    batches:'A hands-on developer program where participants build Ethereum applications and contribute to open source. 24 cohorts and 200+ graduates.',
+    'chatgpt-question':'An illustrated explanation of how ChatGPT processes a question, from tokenization to generating a response.',
   };
   for (const [,id,card] of cards) {
     const item = items.find(p => p.id === id);
@@ -50,7 +52,7 @@ test('Home links each project image and title together and retains the individua
   assert.ok(!/data-project-select|home-project-preview|home-projects\.js/.test(html));
 });
 
-test('latest writing uses the four newest archive posts without invented summaries or thumbnails', async () => {
+test('selected writing lists four curated archive posts with original titles, links and dates', async () => {
   const {archiveWriting} = await import('../content/writing.mjs');
   const html = readFileSync('index.html','utf8');
   const latest = html.match(/<ul class="home-writing-list">([\s\S]*?)<\/ul>/)[1];
@@ -58,7 +60,8 @@ test('latest writing uses the four newest archive posts without invented summari
   assert.ok(!latest.includes('<img'));
   assert.ok(!latest.includes('Substack'));
   let previous = -1;
-  for (const post of archiveWriting.slice(0,4)) {
+  for (const id of ['writing-post-67','lovable','writing-post-11','writing-post-13']) {
+    const post = archiveWriting.find(item => (item.archiveId || item.id) === id);
     const position = latest.indexOf(escape(post.title));
     assert.ok(position > previous);
     previous = position;
