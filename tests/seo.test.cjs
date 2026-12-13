@@ -13,6 +13,7 @@ const meta = (html, field) => decode(html.match(new RegExp(`<meta (?:name|proper
 test('each route has aligned search, sharing, canonical and linked page metadata', async () => {
   const {origin, pages} = await import('../content/site.mjs');
   const {social} = await import('../content/seo.mjs');
+  assert.equal(origin, 'https://pushtoprod.studio');
   const titles = new Set();
   const descriptions = new Set();
   for (const page of pages) {
@@ -165,20 +166,20 @@ test('one origin edit changes generated URLs without changing live hosting setti
     fs.symlinkSync(path.join(root, 'assets'), path.join(sandbox, 'assets'), process.platform === 'win32' ? 'junction' : 'dir');
     fs.writeFileSync(path.join(sandbox, 'vercel.json'), hosting);
     if (cname !== null) fs.writeFileSync(path.join(sandbox, 'CNAME'), cname);
-    fs.writeFileSync(path.join(sandbox, 'content/site.mjs'), originalConfig.replace(/export const origin = '[^']+';/, "export const origin = 'https://edaakturk.com';"));
+    fs.writeFileSync(path.join(sandbox, 'content/site.mjs'), originalConfig.replace(/export const origin = '[^']+';/, "export const origin = 'https://studio.example';"));
     execFileSync(process.execPath, ['scripts/build.mjs'], {cwd:sandbox, stdio:'pipe'});
-    for (const route of ['', 'experience/', 'work/', 'work/release-brief/', 'work/docs-readiness/', 'writing/', 'work-with-us/', 'events/']) {
+    for (const route of ['', 'experience/', 'work/', 'work/release-brief/', 'work/docs-readiness/', 'writing/', 'work-with-us/', 'work-with-me/', 'events/']) {
       const html = fs.readFileSync(path.join(sandbox, route, 'index.html'), 'utf8');
-      assert.ok(html.includes('https://edaakturk.com/'));
-      assert.ok(!html.includes('https://www.edatweets.com'));
+      assert.ok(html.includes('https://studio.example/'));
+      assert.ok(!html.includes('https://pushtoprod.studio'));
     }
-    assert.match(fs.readFileSync(path.join(sandbox, 'robots.txt'), 'utf8'), /Sitemap: https:\/\/edaakturk\.com\/sitemap\.xml/);
+    assert.match(fs.readFileSync(path.join(sandbox, 'robots.txt'), 'utf8'), /Sitemap: https:\/\/studio\.example\/sitemap\.xml/);
     const sitemap = fs.readFileSync(path.join(sandbox, 'sitemap.xml'), 'utf8');
-    assert.equal((sitemap.match(/<loc>https:\/\/edaakturk\.com/g) || []).length, 6);
-    assert.ok(!sitemap.includes('www.edatweets.com'));
+    assert.equal((sitemap.match(/<loc>https:\/\/studio\.example/g) || []).length, 6);
+    assert.ok(!sitemap.includes('https://pushtoprod.studio/'));
     const guide = fs.readFileSync(path.join(sandbox, 'llms.txt'), 'utf8');
-    assert.ok(guide.includes('](https://edaakturk.com/work-with-us/)'));
-    assert.ok(!guide.includes('https://www.edaakturk.com'));
+    assert.ok(guide.includes('](https://studio.example/work-with-us/)'));
+    assert.ok(!guide.includes('https://pushtoprod.studio'));
     assert.equal(fs.readFileSync(path.join(sandbox, 'vercel.json'), 'utf8'), hosting);
     assert.equal(fs.existsSync(path.join(sandbox, 'CNAME')) ? fs.readFileSync(path.join(sandbox, 'CNAME'), 'utf8') : null, cname);
     assert.match(read('robots.txt'), /User-agent: \*\nAllow: \/\n/);

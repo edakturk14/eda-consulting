@@ -1,5 +1,5 @@
 // Change this one origin and rebuild when moving domains. Keep internal links relative to the host.
-export const origin = 'https://www.edaakturk.com';
+export const origin = 'https://pushtoprod.studio';
 export const studio = {
   name:'Push to Prod Studio',
   email:'hello@pushtoprod.studio',

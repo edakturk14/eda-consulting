@@ -4,7 +4,7 @@ const {readFileSync} = require('node:fs');
 const {runInNewContext} = require('node:vm');
 const source = readFileSync(require.resolve('../analytics.js'), 'utf8');
 
-function load(origin, canonical = 'https://www.edatweets.com/work/') {
+function load(origin, canonical = 'https://pushtoprod.studio/work/') {
   const scripts = [];
   const window = {};
   runInNewContext(source, {
@@ -19,7 +19,7 @@ function load(origin, canonical = 'https://www.edatweets.com/work/') {
 }
 
 test('analytics loads on the canonical production origin and queues calls', () => {
-  const {scripts, window} = load('https://www.edatweets.com');
+  const {scripts, window} = load('https://pushtoprod.studio');
   assert.equal(scripts.length, 1);
   assert.equal(scripts[0].src, '/_vercel/insights/script.js');
   assert.equal(scripts[0].defer, true);
@@ -33,18 +33,18 @@ test('local and preview visits do not initialize tracking', () => {
     assert.equal(scripts.length, 0);
     assert.equal(window.va, undefined);
   }
-  assert.equal(load('https://www.edatweets.com', null).scripts.length, 0);
+  assert.equal(load('https://pushtoprod.studio', null).scripts.length, 0);
 });
 
-test('analytics also loads on pushtoprod.studio without changing the canonical origin', () => {
-  const {scripts} = load('https://pushtoprod.studio', 'https://www.edaakturk.com/work/');
-  assert.equal(scripts.length, 1);
-  assert.equal(scripts[0].src, '/_vercel/insights/script.js');
+test('analytics stays off on the personal domain', () => {
+  for (const host of ['edaakturk.com', 'www.edaakturk.com']) {
+    assert.equal(load(`https://${host}`).scripts.length, 0);
+  }
 });
 
 test('tracking follows a future canonical domain change', () => {
-  assert.equal(load('https://edaakturk.com', 'https://edaakturk.com/work/').scripts.length, 1);
-  assert.equal(load('https://www.edatweets.com', 'https://edaakturk.com/work/').scripts.length, 0);
+  assert.equal(load('https://studio.example', 'https://studio.example/work/').scripts.length, 1);
+  assert.equal(load('https://pushtoprod.studio', 'https://studio.example/work/').scripts.length, 0);
 });
 
 test('every generated page includes the analytics loader', () => {

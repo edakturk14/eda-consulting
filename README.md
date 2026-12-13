@@ -1,6 +1,6 @@
 # eda-consulting
 
-Eda Akturk’s standalone consulting website, based on the approved consulting preview. This is separate from the personal site at [edatweets.com](https://www.edatweets.com); deploying this project must not replace or change that site.
+The website for [Push to Prod Studio](https://pushtoprod.studio/). Eda’s personal site has its own deployment.
 
 ## Local development
 
@@ -38,9 +38,9 @@ The build generates route-specific metadata, canonical URLs, linked Schema.org d
 
 ## Separate deployment
 
-This repository is connected to the separate [Vercel project `eda-consulting`](https://vercel.com/edakturk14s-projects/eda-consulting), using the `main` branch of `edakturk14/eda-consulting`. Its intended domain is `www.edaakturk.com`, with `edaakturk.com` redirecting there. Keep `edatweets.com`, `www.edatweets.com`, `eda-akturk.com` and the personal website’s existing Vercel project unchanged.
+The [Vercel project `eda-consulting`](https://vercel.com/edakturk14s-projects/eda-consulting) deploys `main` from `edakturk14/eda-consulting` to `pushtoprod.studio`. Keep `edaakturk.com` and `www.edaakturk.com` on the personal site’s Vercel project.
 
-Use `npm run build` as the build command and the repository root as the static output. The Node function in `api/contact.mjs` handles `/api/contact` on Vercel. The `origin` in `content/site.mjs` is `https://www.edaakturk.com`; canonical tags, sitemap, robots.txt and sharing metadata follow that single origin. Production-only analytics also loads on `https://pushtoprod.studio`. Configure and verify the new deployment before moving the two consulting-domain hostnames; no other domain or DNS record needs to move.
+Use `npm run build` as the build command and the repository root as the static output. The Node function in `api/contact.mjs` handles `/api/contact` on Vercel. The `origin` in `content/site.mjs` sets the studio’s canonical URLs, sharing metadata, sitemap, crawler guides and docs checker URL. Analytics loads only when the browser’s origin matches the canonical URL’s origin.
 
 ## Contact form
 
