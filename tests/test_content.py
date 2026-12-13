@@ -149,11 +149,32 @@ class ContentTests(unittest.TestCase):
         quotes = [e for e in self.home.elements if e.has_class("testimonial-card")]
         self.assertEqual(len(quotes), 3)
         originals = {e.attributes["href"]: e.parent.parent for e in self.services.elements if e.has_class("testimonial-source")}
+        sources = [e.attributes["href"] for e in self.home.elements if e.has_class("testimonial-source")]
+        self.assertEqual(len(set(sources)), len(quotes))
+        archive = {e.attributes["href"] for e in self.pages["writing"].elements if e.has_class("writing-row-title")}
+        projects = [e for e in self.home.elements if e.has_class("quote-project")]
+        self.assertEqual(len({e.attributes["href"] for e in projects}), len(quotes))
         for quote in quotes:
+            project, = [e for e in projects if e.inside(quote)]
+            self.assertTrue(project.text.strip())
+            self.assertIn(project.attributes["href"], archive)
             source, = [e for e in self.home.elements if e.has_class("testimonial-source") and e.inside(quote)]
             excerpt, = [e for e in self.home.elements if e.tag == "blockquote" and e.inside(quote)]
-            self.assertTrue(excerpt.text.strip())
-            self.assertIn(" ".join(excerpt.text.split()), " ".join(originals[source.attributes["href"]].text.split()))
+            self.assertTrue(excerpt.text.startswith("“") and excerpt.text.endswith("”"))
+            text = " ".join(excerpt.text[1:-1].split())
+            self.assertTrue(text)
+            original = originals[source.attributes["href"]]
+            quoted, = [e for e in self.home.elements if e.has_class("quoted-tweet") and e.inside(quote)]
+            quoted_url, = [e.attributes["href"] for e in self.services.elements
+                           if e.inside(original) and e.has_class("testimonial-context")
+                           and e.attributes["href"].startswith("https://x.com/edatweets_/status/")]
+            self.assertEqual(quoted.attributes["href"], quoted_url)
+            quoted_text, = [e for e in self.home.elements if e.inside(quoted) and e.has_class("quoted-text")]
+            self.assertTrue(quoted_text.text.strip())
+            original_quote, = [e for e in self.services.elements if e.tag == "blockquote" and e.inside(original)]
+            self.assertIn(text, " ".join(original_quote.text.split()))
+            author, = [e for e in self.services.elements if e.tag == "strong" and e.parent.parent.tag == "figcaption" and e.inside(original)]
+            self.assertEqual(source.text.strip(), author.text.strip())
 
     def test_selected_writing_links_to_distinct_archive_posts(self):
         self.assertEqual(self.home.by_id("home-writing-title").text.strip(), "Selected writing")

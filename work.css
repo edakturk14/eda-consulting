@@ -17,7 +17,7 @@
 .work-section-mobile { display:none; }
 #portfolio.work-page .work-group { scroll-margin-top:var(--work-anchor-gap,88px); }
 #portfolio.work-page .work-group + .work-group { margin-top:var(--section-gap); padding-top:0; border:0; }
-#portfolio.work-page .work-group-title { margin:0 0 var(--space-28); font-size:var(--section-title-size); font-weight:var(--weight-regular); line-height:var(--leading-heading); letter-spacing:-.5px; color:var(--ink); }
+#portfolio.work-page .work-group-title { margin:0 0 var(--heading-gap); font-size:var(--section-title-size); font-weight:var(--weight-regular); line-height:var(--leading-heading); letter-spacing:-.5px; color:var(--ink); }
 #portfolio.work-page .work-grid { align-items:stretch; }
 .work-page .card-inner { display:flex; flex-direction:column; height:100%; }
 .work-page .card-caption :is(h2,h3) { min-height:0; }

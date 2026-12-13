@@ -30,15 +30,30 @@ export const services = [
   },
 ];
 
-// Approved service FAQ copy, without prices or claims about current clients.
+// Used in both the visible FAQ and its structured data.
 export const questions = [
-  {question:'Who do you work with?', answer:'We work with teams building technical products, including developer tools and AI software. We also run hands-on training for organizations introducing new tools to their teams.'},
-  {question:'What can we hire you for?', answer:'We can help you launch a product, improve your docs and onboarding, or grow your developer community. We also create technical content and run workshops, hackathons, and developer programs.'},
-  {question:'What kind of content do you create?', answer:'We write articles, tutorials, and newsletters. We also make demo videos and slide decks for product launches, talks, and internal training.'},
-  {question:'Can you help us plan meetups and hackathons?', answer:'Yes. We help you choose which events to join or host, plan demos and workshops, and design hackathon challenges and bounties. We also help you follow up with developers and track what they build.'},
-  {question:'What does a typical engagement look like?', answer:'You can hire us for a single project, like a launch or a docs review, or work with us each month. We start with a short call and send you a proposal with the scope and timeline.'},
-  {question:'Who will I be working with?', answer:'You’ll work directly with our founder, Eda Akturk. Depending on the project, we also bring in trusted collaborators with relevant expertise.'},
-  {question:'What do you need from us to start?', answer:'We usually need access to your product and docs, plus someone on your team we can go to with questions.'},
-  {question:'Can you work with our existing team?', answer:'Yes. We work directly with engineering, product, and marketing teams.'},
-  {question:'How do we get started?', answer:'Fill out the form below or email us.', contact:true},
+  {
+    question:'Who do you work with?',
+    answer:'We work with founders and teams building developer tools, AI software, and other technical products. We also run hands-on workshops for teams adopting new tools.',
+  },
+  {
+    question:'Can we start with one project?',
+    answer:'Yes. We can start with a docs review, a product launch, or a workshop. We also work with teams month to month.',
+  },
+  {
+    question:'Do we need a project brief?',
+    answer:'No. Tell us what you want to improve. If developers sign up but never finish their first integration, for example, we can walk through your quickstart to see where they get stuck.',
+  },
+  {
+    question:'Who will we work with?',
+    answer:'You’ll work directly with our founder, Eda Akturk. She brings in trusted collaborators when needed.',
+  },
+  {
+    question:'What do you need from our team?',
+    answer:'We usually need access to your product, any docs you already have, and one person who can answer technical questions.',
+  },
+  {
+    question:'What happens after we reach out?',
+    answer:'We’ll talk through your goals on a short call, then send a proposal outlining what we’ll deliver and when.',
+  },
 ];
