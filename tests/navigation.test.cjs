@@ -4,7 +4,7 @@ const {readFileSync} = require('node:fs');
 const {runInNewContext} = require('node:vm');
 const source = readFileSync(require.resolve('../navigation.js'), 'utf8');
 const origin = 'https://preview.example';
-const routes = ['/#about', '/work-with-us/', '/work/', '/writing/', '/work-with-us/#project-enquiry'];
+const routes = ['/#about', '/work-with-us/', '/work/', '/writing/', '/work-with-us/#services-title'];
 
 function setup({automatic = true, onPageReady, mobile = false, reduced = false, siteOrigin = origin} = {}) {
   const origin = siteOrigin;
@@ -63,7 +63,7 @@ function setup({automatic = true, onPageReady, mobile = false, reduced = false, 
     scrollTo({left,top}) {this.scrollX = left; this.scrollY = top;},
     addEventListener(type,handler) {windowHandlers.set(type,handler);}
   };
-  const targets = new Map(['project-enquiry','about','selected-work','product-communications','work-videos','work-talks'].map(id => [id, {
+  const targets = new Map(['project-enquiry','services-title','about','selected-work','product-communications','work-videos','work-talks'].map(id => [id, {
     ...attributeNode(), id,
     getBoundingClientRect() {return {top:540 - window.scrollY};},
     matches() {return this.getAttribute('tabindex') !== null;},
@@ -319,9 +319,9 @@ test('Back and Forward restore saved scroll without adding history or reloading 
 });
 test('cross-page anchors and same-page navigation do not refetch or duplicate history', async () => {
   const page = setup();
-  await page.click('/work-with-us/#project-enquiry');
+  await page.click('/work-with-us/#services-title');
   assert.equal(page.window.scrollY, 540);
-  await page.click('/work-with-us/#project-enquiry');
+  await page.click('/work-with-us/#services-title');
   assert.equal(page.state.pushes, 1);
   assert.deepEqual(page.state.requests, ['/work-with-us/']);
   assert.equal(page.links[4].getAttribute('aria-current'), 'page');
@@ -331,6 +331,15 @@ test('cross-page anchors and same-page navigation do not refetch or duplicate hi
   assert.equal(page.links[1].getAttribute('aria-current'), 'page');
   assert.equal(page.window.scrollY, 0);
   assert.equal(page.state.pushes, 2);
+});
+test('Work with us returns to the introduction from the on-page enquiry form', async () => {
+  const page = setup();
+  await page.click('/work-with-us/');
+  page.nativeHash('/work-with-us/#project-enquiry');
+  page.window.scrollY = 540;
+  await page.click('/work-with-us/');
+  assert.equal(page.window.scrollY, 0);
+  assert.deepEqual(page.state.requests, ['/work-with-us/']);
 });
 test('the latest click wins when page responses arrive out of order', async () => {
   const page = setup({automatic:false});

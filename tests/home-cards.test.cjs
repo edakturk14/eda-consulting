@@ -8,7 +8,8 @@ test('the homepage hero publishes the approved intro, headline and description',
   assert.match(html, /<p class="eyebrow">Push to Prod Studio<\/p>\s*<h1 id="home-title">/);
   assert.ok(html.includes('<h1 id="home-title">We help technical companies explain their products, reach developers, and grow.</h1>'));
   assert.ok(html.includes('<p>We work with founders and their teams on product communications, technical content, developer experience, and community growth.</p>'));
-  assert.ok(html.includes('href="/work-with-us/#project-enquiry">Work with us'));
+  assert.equal(html.split('href="/work-with-us/">Work with us').length - 1, 2);
+  assert.ok(html.includes('href="/work-with-us/#services-title">View all services'));
   assert.ok(html.includes('href="#selected-work">Explore our work'));
 });
 

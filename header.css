@@ -35,11 +35,11 @@ html { scroll-padding-top: 112px; }
 .nav-link[aria-current='page']::before, .nav-link:focus-visible::before { transform:scaleX(1); transform-origin:left; }
 .nav-link[aria-current='page'] { color: var(--ink); font-weight: var(--weight-strong); background: transparent; }
 @media(hover:hover) { .nav-link:hover { color:var(--ink); background:var(--surface); } .nav-link:hover::before { transform:scaleX(1); transform-origin:left; } }
-.nav-link[href='/work-with-us/#project-enquiry'] { color: var(--accent-focus); background: var(--accent-soft); margin-left: 6px; }
-@media(hover:hover) { .nav-link[href='/work-with-us/#project-enquiry']:hover { color:var(--ink); } }
-:root:not([data-theme='dark']) .nav-link[href='/work-with-us/#project-enquiry'] { color:var(--accent); background:var(--accent-soft); }
-:root:not([data-theme='dark']) .nav-link[href='/work-with-us/#project-enquiry']:active { color:var(--ink); }
-@media(hover:hover) { :root:not([data-theme='dark']) .nav-link[href='/work-with-us/#project-enquiry']:hover { background:var(--surface-hover); } }
+.nav-link[href='/work-with-us/'] { color: var(--accent-focus); background: var(--accent-soft); margin-left: 6px; }
+@media(hover:hover) { .nav-link[href='/work-with-us/']:hover { color:var(--ink); } }
+:root:not([data-theme='dark']) .nav-link[href='/work-with-us/'] { color:var(--accent); background:var(--accent-soft); }
+:root:not([data-theme='dark']) .nav-link[href='/work-with-us/']:active { color:var(--ink); }
+@media(hover:hover) { :root:not([data-theme='dark']) .nav-link[href='/work-with-us/']:hover { background:var(--surface-hover); } }
 .identity-actions { grid-column: 3; grid-row: 1; gap: var(--space-12); }
 .theme-controls { margin: 0; padding: 2px; gap: 2px; border: var(--border-subtle); border-radius: 999px; background: var(--surface); }
 .theme-option { width: 24px; height: 26px; border-radius: 999px; }
@@ -89,7 +89,7 @@ main { flex: 1; padding: var(--space-24) 0 0; outline: 0; }
   .enhanced .navigation { display: none; }
   .sidebar[data-menu-open='true'] .navigation { display: flex; }
   .nav-link { font-size:16px; min-height:var(--control-target); padding:9px 10px; }
-  .nav-link[href='/work-with-us/#project-enquiry'] { margin-left:0; }
+  .nav-link[href='/work-with-us/'] { margin-left:0; }
   main { padding: 18px 0 0; }
   .gallery, .work-grid { gap: 30px 18px; }
 }

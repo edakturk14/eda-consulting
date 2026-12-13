@@ -140,8 +140,15 @@ function portfolio(section) {
   return `<section id="portfolio" aria-labelledby="section-title"><div class="gallery-heading${section === 'work' ? ' sr-only' : ''}"><div class="gallery-heading-main"><h1 id="section-title">${section === 'writing' ? 'Selected writing' : section === 'work' ? 'Work' : 'Events'}</h1>${blogs}</div><span id="item-count" aria-hidden="true">${String(selected.length).padStart(2, '0')}</span></div><div class="gallery" id="gallery" data-section="${section}">${content}</div></section>`;
 }
 
-const navigationPages = ['work', 'work-with-me', 'writing', 'home'].map(id => pages.find(page => page.id === id));
-navigationPages.push({label:'Work with us', navHref:'/work-with-us/#project-enquiry'});
+const navPage = id => pages.find(page => page.id === id);
+const workWithUs = navPage('work-with-me');
+const navigationPages = [
+  navPage('work'),
+  {label:'Services', navHref:`${workWithUs.path}#services-title`},
+  navPage('writing'),
+  navPage('home'),
+  workWithUs,
+];
 
 for (const page of pages) {
   let content = ['home', 'work-with-me', 'release-brief', 'docs-readiness'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
