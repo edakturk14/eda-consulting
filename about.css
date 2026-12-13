@@ -1,10 +1,10 @@
 /* Home composition uses the shared palette, type and contact-card components. */
-.home-page { --about-link:var(--accent); --home-section-gap:var(--section-gap); }
+.home-page { --about-link:var(--accent); --home-section-gap:var(--space-80); margin-top:46px; }
 .home-page > section + section { margin-top:var(--home-section-gap); }
-.home-page .home-intro { padding-top:var(--space-64); }
+.home-page .home-intro { display:flow-root; }
 .home-page .home-intro h1 { max-width:880px; }
-.home-links .home-secondary { --button-background:transparent; --button-text:var(--ink); --button-hover:var(--surface-hover); border:var(--border-subtle); }
-.home-page .home-history { margin-top:var(--space-96); }
+.home-links .home-secondary { --button-background:transparent; --button-text:var(--ink); --button-hover:var(--surface-hover); border:var(--border-control); }
+.home-page .home-history { margin-top:60px; }
 .home-background { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,.62fr); column-gap:var(--space-48); align-items:start; }
 .home-background > .home-section-title { grid-column:1; grid-row:1; }
 .home-background > .bio { grid-column:1; grid-row:2; }
@@ -21,11 +21,14 @@
 .home-page .home-contact { max-width:none; overflow-wrap:anywhere; }
 .home-contact > .contact-card { margin-top:0; }
 .home-contact > .contact-card p { margin-top:0; }
+@media(min-width:701px) and (max-width:899px) {
+  .home-page .home-history { margin-top:52px; }
+}
 @media(max-width:700px) {
   .home-background { grid-template-columns:minmax(0,1fr); row-gap:var(--space-24); }
   .home-background > .home-section-title, .home-background > .bio, .home-portrait { grid-column:1; grid-row:auto; }
   .home-background .home-section-title { margin-bottom:0; }
   .home-portrait { width:100%; max-width:260px; }
-  .home-page .home-intro { padding-top:var(--space-32); }
-  .home-page .home-history { margin-top:var(--space-64); }
+  .home-page { margin-top:23px; --home-section-gap:var(--space-56); }
+  .home-page .home-history { margin-top:46px; }
 }

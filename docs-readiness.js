@@ -715,7 +715,7 @@
   function toMarkdown(report) {
     const deductions = getDeductions(report);
     const lines = [
-      `# Docs Readiness Check: ${report.title || report.host}`,
+      `# Docs Readiness Check (Beta) · ${report.title || report.host}`,
       '',
       `- URL: ${report.finalUrl || report.url}`,
       ...(report.platform ? [`- Platform: ${report.platform}`] : []),

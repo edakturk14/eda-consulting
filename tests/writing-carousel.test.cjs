@@ -19,7 +19,8 @@ function setup({mobile=false,reduced=false,initialLeft=0,quotaExceeded=false}={}
   const previous=button(),next=button();
   const controls={querySelector:s=>s==='[data-writing-previous]'?previous:next};
   const gallery=new EventTarget();
-  Object.assign(gallery,{scrollLeft:0,clientWidth:mobile?352:996,scrollWidth:mobile?1334:1336});
+  // Mobile uses four full-width 320px cards with 18px between them.
+  Object.assign(gallery,{scrollLeft:0,clientWidth:mobile?320:996,scrollWidth:mobile?1334:1336});
   const step=mobile?338:340;
   const cards=Array.from({length:4},(_,i)=>{
     const link={focus(options) {document.activeElement=link;link.focusOptions=options;}};
@@ -65,8 +66,9 @@ test('mobile carousel supports all cards, native scroll updates and reduced-moti
   const p=setup({mobile:true,reduced:true});
   p.click(p.next);assert.equal(p.gallery.scrollLeft,338);
   p.click(p.next);assert.equal(p.gallery.scrollLeft,676);
-  p.click(p.next);assert.equal(p.gallery.scrollLeft,982);
+  p.click(p.next);assert.equal(p.gallery.scrollLeft,p.cards[3].offsetLeft);
   assert.equal(p.next.getAttribute('aria-disabled'),'true');
+  p.click(p.previous);assert.equal(p.gallery.scrollLeft,p.cards[2].offsetLeft);
   p.key('Home');assert.equal(p.gallery.scrollLeft,0);
   assert.equal(p.document.activeElement,p.cards[0].querySelector('a'));
   p.key('ArrowRight');assert.equal(p.document.activeElement,p.cards[1].querySelector('a'));

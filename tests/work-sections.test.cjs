@@ -79,10 +79,15 @@ test('section state follows scrolling, including a short final section at the pa
   assert.equal(p.links.filter(link=>link.getAttribute('aria-current')).length,1);
 });
 
-test('mobile selection activates the same native link and measures both bars as their size changes', () => {
+test('mobile selection waits for Go, survives a remeasure and follows the same native link', () => {
   const p=page();
   assert.equal(p.pageStyle.getPropertyValue('scroll-padding-top'),'140px');
   p.select.value='#work-talks';p.select.fire('change');
+  p.observers[0].fn();
+  assert.equal(p.select.value,'#work-talks');
+  assert.equal(p.links[2].clicked,undefined);
+  assert.equal(p.window.scrollY,0);
+  p.go.fire('click');
   assert.equal(p.links[2].clicked,1);
   assert.equal(p.links[0].clicked,undefined);
   assert.equal(p.sections[2].getBoundingClientRect().top,156);
@@ -90,7 +95,40 @@ test('mobile selection activates the same native link and measures both bars as 
   assert.equal(p.root.style.getPropertyValue('--work-header-height'),'240px');
   assert.equal(p.pageStyle.getPropertyValue('scroll-padding-top'),'334px');
   p.select.value='#work-videos';p.select.fire('change');
+  p.go.fire('click');
   assert.equal(p.sections[1].getBoundingClientRect().top,350);
+});
+
+test('the picker holds its destination during a smooth jump and resumes tracking manual scroll', () => {
+  const p=page();
+  // Defer the final movement so we can send an intermediate scroll event.
+  p.links[2].click=()=>{};
+  p.select.value='#work-talks';p.go.fire('click');
+  p.sections[1].scrollIntoView();p.window.fire('scroll');p.flush();
+  assert.equal(p.select.value,'#work-talks');
+  p.sections[2].scrollIntoView();p.window.fire('scroll');p.flush();
+  assert.equal(p.links[2].getAttribute('aria-current'),'location');
+  p.sections[1].scrollIntoView();p.window.fire('scroll');p.flush();
+  assert.equal(p.select.value,'#work-videos');
+});
+
+test('an interrupted jump restores the actual section even when it stopped near the origin', () => {
+  const p=page();
+  p.links[2].click=()=>{};
+  p.select.value='#work-talks';p.go.fire('click');
+  p.document.fire('scrollend');p.flush();
+  assert.equal(p.select.value,'#work-community');
+});
+
+test('a fresh choice survives the end of the previous scroll until Go is pressed', () => {
+  const p=page();
+  p.links[2].click=()=>{};
+  p.select.value='#work-talks';p.go.fire('click');
+  p.select.value='#work-videos';p.select.fire('change');
+  p.document.fire('scrollend',{type:'scrollend'});p.flush();
+  assert.equal(p.select.value,'#work-videos');
+  p.go.fire('click');
+  assert.equal(p.links[1].clicked,1);
 });
 
 test('direct section bookmarks are corrected without motion; Back keeps its saved position', () => {
@@ -105,7 +143,7 @@ test('direct section bookmarks are corrected without motion; Back keeps its save
 
 test('Go returns to the active section heading after reading further without changing the picker', () => {
   const p=page();
-  p.select.value='#work-videos';p.select.fire('change');
+  p.select.value='#work-videos';p.select.fire('change');p.go.fire('click');
   p.sections.forEach(section=>{section.top-=400;});p.window.scrollY+=400;
   p.window.fire('scroll');p.flush();
   assert.equal(p.select.value,'#work-videos');
@@ -124,7 +162,7 @@ test('leaving Work restores shared offsets and cancels old listeners, observers 
   p.document.fire('site:page-ready',{detail:{navigation:true}});p.flush();
   assert.equal(p.pageStyle.getPropertyValue('scroll-padding-top'),'104px');
   assert.equal(p.window.handlers.get('scroll').size,0);
-  assert.equal(p.select.handlers.get('change').size,0);
+  assert.equal(p.document.handlers.get('scrollend').size,0);
   assert.equal(p.go.handlers.get('click').size,0);
   assert.equal(p.observers[0].disconnected,true);
   assert.equal(p.sections[2].scrollOptions,undefined);

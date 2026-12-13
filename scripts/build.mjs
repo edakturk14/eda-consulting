@@ -73,15 +73,26 @@ function writingMetadata(item, featured = false, archive = false) {
 }
 
 function homeProjects() {
-  const projects = ['batches', 'web2-web3', 'chatgpt-question'].map(id => items.find(item => item.id === id));
+  const projects = [
+    {id:'batches', description:'Helped launch and run an Ethereum program with 24 cohorts and 200+ graduates.'},
+    {id:'web2-web3'},
+    {id:'chatgpt-question', description:'A step-by-step look at how ChatGPT turns a prompt into an answer, one token at a time.'},
+  ];
+  // The homepage uses a 960px canvas, 24px gaps and three, two or one column.
+  const sizes = '(min-width: 1056px) 304px, (min-width: 900px) calc((100vw - 144px) / 3), (min-width: 701px) calc((100vw - 120px) / 2), calc(100vw - 48px)';
   const image = item => {
     const candidates = thumbnails.get(item.image);
     const first = candidates?.[0];
-    const responsive = first ? ` srcset="${escape(candidates.map(candidate => `/${candidate.path} ${candidate.width}w`).join(', '))}" sizes="(min-width: 900px) 300px, (min-width: 701px) 560px, calc(100vw - 80px)" width="${first.width}" height="${first.height}"` : '';
+    const responsive = first ? ` srcset="${escape(candidates.map(candidate => `/${candidate.path} ${candidate.width}w`).join(', '))}" sizes="${sizes}" width="${first.width}" height="${first.height}"` : '';
     return `<img src="/${escape(first?.path || item.image)}"${responsive} alt="${escape(item.alt)}" loading="lazy" decoding="async" />`;
   };
   const links = item => item.links.map(([label,url]) => external(url, `${escape(label)} <span aria-hidden="true">↗</span>`, 'external-link')).join(' ');
-  const cards = projects.map(item => `<article class="home-project" data-project-card aria-labelledby="home-project-${item.id}"><div class="home-project-image">${image(item)}</div><h3 id="home-project-${item.id}">${escape(item.title)}</h3><p>${escape(item.description || item.meta)}</p><div class="home-project-links">${links(item)}</div></article>`).join('\n');
+  const cards = projects.map(({id, description}) => {
+    const item = items.find(project => project.id === id);
+    const titleID = `home-project-${id}`;
+    const main = `<a class="home-project-main" href="${escape(item.links[0][1])}" target="_blank" rel="noopener noreferrer" aria-labelledby="${titleID}"><div class="home-project-image">${image(item)}</div><h3 id="${titleID}">${escape(item.title)}</h3></a>`;
+    return `<article class="home-project" data-project-card aria-labelledby="${titleID}">${main}<p>${escape(description || item.description || item.meta)}</p><div class="home-project-links">${links(item)}</div></article>`;
+  }).join('\n');
   return `<section class="home-work" id="selected-work" aria-labelledby="home-work-title" tabindex="-1"><div class="home-work-heading"><h2 class="home-section-title" id="home-work-title">Projects</h2><a class="external-link home-all-work" href="/work/">View more <span aria-hidden="true">↗</span></a></div><div class="home-projects-grid">${cards}</div></section>`;
 }
 
