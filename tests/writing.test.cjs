@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 // Exercise the Writing enhancement independently of unrelated header controls.
 const source = '//' + fs.readFileSync('gallery.js', 'utf8').split('// Enhance only the Writing page;')[1].split('function restoreLegacyLink')[0];
-function writingPage() {
+function writingPage(featuredIndexes = []) {
   const node = (filter, id) => ({dataset:{writingFilter:filter}, id, hidden:false, attributes:{},
     setAttribute(k,v) {this.attributes[k]=v;},
     addEventListener(k,fn) {this[k]=fn;},
@@ -15,6 +15,10 @@ function writingPage() {
   });
   const featured = ['ai','ai','ai'].map((f,i) => node(f,`selected-${i}`));
   const archive = Array.from({length:30}, (_,i) => node(i < 15 ? 'all' : 'crypto', `archive-${i}`));
+  for (const index of featuredIndexes) {
+    archive[index].dataset = {writingFilter:'ai', featured:'true'};
+    archive[index].hidden = true;
+  }
   const filters = ['all','ai','crypto','marketing','life'].map(f => Object.assign(node(),{dataset:{filter:f}}));
   const elements = Object.fromEntries(['#selected-writing','#more-writing','.writing-show-more','#writing-results','.writing-filters','.writing-empty','.writing-reset'].map(k => [k,node()]));
   const carousel=Object.assign(node(),{scrollLeft:0,scrollWidth:1336,clientWidth:996,querySelectorAll:()=>featured});
@@ -43,6 +47,32 @@ test('Writing starts with All, three selected cards and nine archive rows', () =
   assert.equal(p.archive.filter(n=>!n.hidden).length,9);
   assert.equal(p.filters[0].attributes['aria-pressed'],'true');
   assert.equal(p.elements['.writing-show-more'].hidden,false);
+});
+test('All skips selected posts before pagination while topic filters include them', () => {
+  const p=writingPage([2,5,9]);
+  const visible = () => p.archive.filter(item=>!item.hidden).map(item=>item.id);
+  assert.deepEqual(visible(), [0,1,3,4,6,7,8,10,11].map(i=>`archive-${i}`));
+  p.elements['.writing-show-more'].click();
+  assert.equal(p.archive[12].focusedWhenScrolled,true);
+  assert.equal(p.elements['#writing-results'].textContent,'Showing 18 of 27 archive posts.');
+  p.filters[1].click();
+  assert.deepEqual(visible(), ['archive-2','archive-5','archive-9']);
+  assert.equal(p.elements['.writing-show-more'].hidden,true);
+  p.filters[0].click();
+  assert.equal(visible().length,9);
+  assert.ok(p.archive[2].hidden);
+});
+test('bookmarks select the correct filter and page for featured and ordinary posts', () => {
+  const p=writingPage([2,5,9]);
+  p.location.hash='#archive-9'; p.windowHandlers.hashchange();
+  assert.equal(p.filters[1].attributes['aria-pressed'],'true');
+  assert.equal(p.archive[9].hidden,false);
+  assert.equal(p.archive[9].scrolled,true);
+  p.location.hash='#archive-11'; p.windowHandlers.hashchange();
+  assert.equal(p.filters[0].attributes['aria-pressed'],'true');
+  assert.equal(p.archive[11].hidden,false);
+  assert.equal(p.archive[12].hidden,true);
+  assert.equal(p.archive[9].hidden,true);
 });
 test('filters affect the full archive before pagination, never the three selected cards', () => {
   const p=writingPage();
@@ -173,16 +203,19 @@ test('verified archive has no duplicates, valid categories and descending dates'
   for (const p of all) assert.ok((p.category===null && p.topic===null) || (['Marketing & growth','Life'].includes(p.category) && p.topic===null) || (p.category==='Technical explainer' && ['AI','Crypto'].includes(p.topic)));
   assert.equal(subscriptionURL,'https://edatweets.substack.com/subscribe');
 });
-test('all three selected AI posts are also findable in the archive, with Free Hat in the archive only', async () => {
+test('only the three selected AI posts are flagged and hidden in the default archive', async () => {
   const {featuredWriting,archiveWriting,writingFilter}=await import('../content/writing.mjs');
   const html=fs.readFileSync('writing/index.html','utf8');
   const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
   assert.equal(new Set(ids).size,ids.length);
+  assert.equal((html.match(/<li class="writing-row"[^>]*data-featured="true"/g)||[]).length,featuredWriting.length);
   for (const post of featuredWriting) {
     assert.equal(writingFilter(post),'ai');
     assert.equal(archiveWriting.find(item=>item.id===post.id),post);
     const row=html.match(new RegExp(`<li class="writing-row" id="writing-post-${post.id}"[\\s\\S]*?</li>`))[0];
     assert.match(row,/data-writing-filter="ai"/);
+    assert.match(row,/data-featured="true"/);
+    assert.match(row,/<li [^>]*\shidden[\s>]/);
     assert.ok(row.includes(`href="${post.url}"`));
   }
   assert.equal(featuredWriting.some(item=>item.id==='free-hat'),false);

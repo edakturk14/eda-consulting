@@ -74,9 +74,9 @@ function writingMetadata(item, featured = false, archive = false) {
 
 function homeProjects() {
   const projects = [
-    {id:'batches', description:'Helped launch and run an Ethereum program with 24 cohorts and 200+ graduates.'},
+    {id:'batches'},
     {id:'web2-web3'},
-    {id:'chatgpt-question', description:'A step-by-step look at how ChatGPT turns a prompt into an answer, one token at a time.'},
+    {id:'chatgpt-question', description:'An illustrated explanation of how ChatGPT processes a question, from tokenization to generating a response.'},
   ];
   // The homepage uses a 960px canvas, 24px gaps and three, two or one column.
   const sizes = '(min-width: 1056px) 304px, (min-width: 900px) calc((100vw - 144px) / 3), (min-width: 701px) calc((100vw - 120px) / 2), calc(100vw - 48px)';
@@ -93,13 +93,17 @@ function homeProjects() {
     const main = `<a class="home-project-main" href="${escape(item.links[0][1])}" target="_blank" rel="noopener noreferrer" aria-labelledby="${titleID}"><div class="home-project-image">${image(item)}</div><h3 id="${titleID}">${escape(item.title)}</h3></a>`;
     return `<article class="home-project" data-project-card aria-labelledby="${titleID}">${main}<p>${escape(description || item.description || item.meta)}</p><div class="home-project-links">${links(item)}</div></article>`;
   }).join('\n');
-  return `<section class="home-work" id="selected-work" aria-labelledby="home-work-title" tabindex="-1"><div class="home-work-heading"><h2 class="home-section-title" id="home-work-title">Projects</h2><a class="external-link home-all-work" href="/work/">View more <span aria-hidden="true">↗</span></a></div><div class="home-projects-grid">${cards}</div></section>`;
+  return `<section class="home-work" id="selected-work" aria-labelledby="home-work-title" tabindex="-1"><div class="home-work-heading"><h2 class="home-section-title" id="home-work-title">Selected work</h2><a class="external-link home-all-work" href="/work/">View all work <span aria-hidden="true">↗</span></a></div><div class="home-projects-grid">${cards}</div></section>`;
 }
 
-function latestWriting() {
-  const posts = archiveWriting.slice(0,4);
+function selectedWriting() {
+  const posts = ['writing-post-67', 'lovable', 'writing-post-11', 'writing-post-13'].map(id => {
+    const post = archiveWriting.find(item => (item.archiveId || item.id) === id);
+    if (!post) throw new Error(`Unknown homepage article: ${id}`);
+    return post;
+  });
   const rows = posts.map(item => `<li class="home-writing-row">${external(item.url, escape(item.title), 'home-writing-title')}<p class="home-writing-meta"><time datetime="${item.publishedAt}">${new Date(`${item.publishedAt}T12:00:00Z`).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}</time></p></li>`).join('\n');
-  return `<section class="home-latest" aria-labelledby="home-writing-title"><div class="home-work-heading"><h2 class="home-section-title" id="home-writing-title">Latest writing</h2><a class="external-link" href="/writing/">View all writing <span aria-hidden="true">↗</span></a></div><ul class="home-writing-list">${rows}</ul></section>`;
+  return `<section class="home-latest" aria-labelledby="home-writing-title"><div class="home-work-heading"><h2 class="home-section-title" id="home-writing-title">Selected writing</h2><a class="external-link" href="/writing/">View all writing <span aria-hidden="true">↗</span></a></div><ul class="home-writing-list">${rows}</ul></section>`;
 }
 
 function writingPage() {
@@ -109,7 +113,7 @@ function writingPage() {
     // Preserve original card anchors without duplicating a selected card's ID.
     const rowID = item.archiveId || (item.id ? `${featuredIDs.includes(item.id) ? 'writing-post' : 'card'}-${item.id}` : null);
     if (!rowID) throw new Error(`Missing stable archiveId for ${item.url}`);
-    return `<li class="writing-row" id="${rowID}" data-writing-filter="${writingFilter(item)}">${external(item.url, escape(item.title), 'writing-row-title')}<p class="writing-row-meta">${writingMetadata(item, false, true)}</p></li>`;
+    return `<li class="writing-row" id="${rowID}" data-writing-filter="${writingFilter(item)}"${featuredIDs.includes(item.id) ? ' data-featured="true" hidden' : ''}>${external(item.url, escape(item.title), 'writing-row-title')}<p class="writing-row-meta">${writingMetadata(item, false, true)}</p></li>`;
   }).join('\n');
   return `<section id="portfolio" class="writing-page" aria-labelledby="section-title">
     <header class="writing-heading"><h1 id="section-title">Writing</h1><div class="writing-signup">${subscribe()}<p>Get new posts in your inbox.</p></div></header>
@@ -130,35 +134,56 @@ function portfolio(section) {
     content = workGroups.map(group => `<section class="work-group" tabindex="-1" id="work-${group.id}" data-group="${group.id}" aria-labelledby="work-${group.id}-title"><h2 class="work-group-title" id="work-${group.id}-title">${escape(group.title)}</h2><div class="work-grid">${group.items.map(id => card(items.find(item => item.id === id), index++)).join('\n')}</div></section>`).join('\n');
     const jumps = workGroups.map((group, i) => `<a href="/work/#work-${group.id}" data-work-section${i === 0 ? ' aria-current="location"' : ''}>${escape(group.title)}</a>`).join('');
     const options = workGroups.map(group => `<option value="#work-${group.id}">${escape(group.title)}</option>`).join('');
-    return `<section id="portfolio" class="work-page" aria-labelledby="section-title"><header class="work-heading"><h1 id="section-title">Projects</h1></header><nav class="work-section-nav" aria-label="Project sections"><div class="work-section-links">${jumps}</div><div class="work-section-mobile"><label for="work-section-select">Jump to section</label><div class="work-section-control"><select id="work-section-select" data-work-section-select>${options}</select><button class="work-section-go" type="button" data-work-section-go aria-label="Jump to selected section">Go</button></div></div></nav><div class="gallery" id="gallery" data-section="work">${content}</div></section>`;
+    return `<section id="portfolio" class="work-page" aria-labelledby="section-title"><header class="work-heading"><h1 id="section-title">Work</h1></header><nav class="work-section-nav" aria-label="Project sections"><div class="work-section-links">${jumps}</div><div class="work-section-mobile"><label for="work-section-select">Jump to section</label><div class="work-section-control"><select id="work-section-select" data-work-section-select>${options}</select><button class="work-section-go" type="button" data-work-section-go aria-label="Jump to selected section">Go</button></div></div></nav><div class="gallery" id="gallery" data-section="work">${content}</div></section>`;
   } else content = selected.map(card).join('\n');
   const blogs = section === 'writing' ? `<nav class="writing-blogs" aria-label="Writing blogs"><svg class="heading-divider" viewBox="0 0 40 12" aria-hidden="true"><path d="M1 6h38"/></svg><span>Now: ${external('https://edatweets.substack.com/', 'Substack')}</span><span>Previously: ${external('https://paragraph.com/@edatweets', 'Paragraph')} · ${external('https://eda.hashnode.dev/', 'Hashnode')}</span></nav>` : '';
-  return `<section id="portfolio" aria-labelledby="section-title"><div class="gallery-heading${section === 'work' ? ' sr-only' : ''}"><div class="gallery-heading-main"><h1 id="section-title">${section === 'writing' ? 'Selected writing' : section === 'work' ? 'Projects' : 'Events'}</h1>${blogs}</div><span id="item-count" aria-hidden="true">${String(selected.length).padStart(2, '0')}</span></div><div class="gallery" id="gallery" data-section="${section}">${content}</div></section>`;
+  return `<section id="portfolio" aria-labelledby="section-title"><div class="gallery-heading${section === 'work' ? ' sr-only' : ''}"><div class="gallery-heading-main"><h1 id="section-title">${section === 'writing' ? 'Selected writing' : section === 'work' ? 'Work' : 'Events'}</h1>${blogs}</div><span id="item-count" aria-hidden="true">${String(selected.length).padStart(2, '0')}</span></div><div class="gallery" id="gallery" data-section="${section}">${content}</div></section>`;
 }
 
+const navPage = id => pages.find(page => page.id === id);
+const workWithUs = navPage('work-with-me');
+const navigationPages = [
+  navPage('work'),
+  {label:'Services', navHref:`${workWithUs.path}#services-title`},
+  navPage('writing'),
+  navPage('home'),
+  workWithUs,
+];
+
 for (const page of pages) {
-  let content = ['home', 'experience', 'work-with-me', 'release-brief', 'docs-readiness'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
-  if (page.id === 'home') content = content.replace('{{homeProjects}}', homeProjects()).replace('{{latestWriting}}', latestWriting());
+  let content = ['home', 'work-with-me', 'release-brief', 'docs-readiness'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
+  if (page.id === 'home') {
+    const offers = services.map(service => `        <article><h3><a href="/work-with-us/#${escape(service.id)}">${escape(service.name)}</a></h3><p>${escape(service.short)}</p></article>`).join('\n');
+    content = content.replace('{{homeServices}}', offers)
+      .replace('{{homeProjects}}', homeProjects())
+      .replace('{{selectedWriting}}', selectedWriting());
+  }
   if (page.id === 'work-with-me') {
     content = content.replace('{{serviceOptions}}', services.map(service => `<option value="${escape(service.name)}">${escape(service.name)}</option>`).join(''));
-    content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card"><h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p><ul role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
+    content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card" id="${escape(service.id)}"><h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p><ul role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
     content = content.replace('{{serviceQuestions}}', questions.map(question => {
       let answer = escape(question.answer);
       if (question.contact) {
         answer = answer.replace('Fill out the form below', '<a class="external-link" href="#project-enquiry" data-native-link>Fill out the form below</a>')
-          .replace('email us', '<a class="external-link" href="mailto:edakturk19@gmail.com">email us</a>');
+          .replace('email us', '<a class="external-link" href="mailto:eda@pushtoprod.studio">email us</a>');
       }
       return `<details class="service-question"><summary>${escape(question.question)}<svg class="faq-toggle" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></summary><div class="service-answer"><p>${answer}</p></div></details>`;
     }).join('\n'));
   }
-  const navigationPages = [...pages.filter(item => !item.parent && !['experience', 'home'].includes(item.id)), pages.find(item => item.id === 'home')];
-  const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === (page.parent || page.id) ? ' aria-current="page"' : ''}><svg class="nav-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg><span>${item.label}</span></a>`).join('\n');
+  const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === (page.parent || page.id) ? ' aria-current="page"' : ''}><span>${item.label}</span></a>`).join('\n');
   const values = {content, navigation, year:new Date().getUTCFullYear(), title:escape(page.title), description:escape(page.description), origin, canonical:`${origin}${page.path}`, siteName:escape(studio.name), socialImage:escape(`${origin}${social.image}`), socialAlt:escape(social.alt), socialWidth:social.width, socialHeight:social.height, structuredData:structuredData(page)};
   const html = (toolTemplates[page.id] || template).replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
   const directory = new URL(`.${page.path}`, root);
   await mkdir(directory, {recursive:true});
   await writeFile(new URL('index.html', directory), html);
 }
+// The founder bio now lives on the homepage. Keep existing bookmarks working on static hosts.
+await mkdir(new URL('experience/', root), {recursive:true});
+await writeFile(new URL('experience/index.html', root), `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About | Push to Prod Studio</title><meta name="robots" content="noindex">
+<link rel="canonical" href="${origin}/"><meta http-equiv="refresh" content="0;url=/#about">
+</head><body><a href="/#about">About Eda and Push to Prod Studio</a></body></html>\n`);
 // Preserve shared enquiry links on static hosts as well as Vercel.
 await mkdir(new URL('work-with-me/', root), {recursive:true});
 await writeFile(new URL('work-with-me/index.html', root), `<!doctype html>
@@ -174,7 +199,7 @@ await writeFile(new URL('events/index.html', root), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Talks &amp; workshops — Eda Akturk</title><meta name="robots" content="noindex">
 <link rel="canonical" href="${origin}/work/"><meta http-equiv="refresh" content="0;url=/work/#work-talks">
-</head><body><p>Talks and workshops are now part of <a href="/work/#work-talks">Projects</a>.</p></body></html>\n`);
+</head><body><p>Talks and workshops are now part of <a href="/work/#work-talks">Work</a>.</p></body></html>\n`);
 await writeFile(new URL('sitemap.xml', root), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(page => `  <url><loc>${origin}${page.path}</loc></url>`).join('\n')}\n</urlset>\n`);
 await writeFile(new URL('robots.txt', root), `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
 await writeFile(new URL('llms.txt', root), llmsText());

@@ -1,8 +1,8 @@
     <section class="work-with-me" id="work-with-me" aria-labelledby="work-with-me-title">
       <header class="services-header">
         <h1 id="work-with-me-title">Work with us</h1>
-        <p class="services-intro">Technical content, educational resources, and developer programs that help people understand and use your product.</p>
-        <a class="project-jump project-cta button-primary" href="#project-enquiry" data-native-link>Send a message</a>
+        <p class="services-intro">We work directly with your engineers, explore your product, and get familiar with your codebase and documentation. That gives us the context to explain what you’ve built accurately and identify where your users need help.</p>
+        <a class="project-jump project-cta button-primary" href="#project-enquiry" data-native-link>Tell us what you’re building</a>
       </header>
       <section class="services-grid" aria-labelledby="services-title">
         <h2 class="services-title" id="services-title">How we can work together</h2>
@@ -11,9 +11,9 @@
         </div>
       </section>
       <div class="services-invitation">
-        <a href="#project-enquiry" data-native-link>Have something else in mind? ↓</a>
+        <a href="#project-enquiry" data-native-link>Have something else in mind?</a>
       </div>
-      <section class="testimonials" aria-labelledby="testimonials-title">
+      <section class="testimonials" id="all-testimonials" aria-labelledby="testimonials-title">
         <header class="testimonials-header">
           <h2 id="testimonials-title">Testimonials</h2>
           <div class="testimonial-controls" hidden>
@@ -132,18 +132,18 @@
 {{serviceQuestions}}
         </div>
       </section>
-      <section class="services-enquiry" aria-labelledby="enquiry-title" data-enquiry-region>
-        <h2 class="enquiry-heading" id="enquiry-title" data-enquiry-prompt>Ready to work together?</h2>
-        <section class="services-contact" id="project-enquiry" aria-labelledby="contact-title" tabindex="-1" data-enquiry-region>
-        <h3 id="contact-title" data-enquiry-prompt>Let’s discuss your project</h3>
+      <section class="services-enquiry" id="project-enquiry" aria-labelledby="enquiry-title" tabindex="-1" data-enquiry-region>
+        <h2 class="enquiry-heading" id="enquiry-title" data-enquiry-prompt>Tell us what you’re building.</h2>
+        <section class="services-contact" aria-labelledby="contact-title" data-enquiry-region>
+        <h3 id="contact-title" class="sr-only" data-enquiry-prompt>Let’s discuss your project</h3>
         <form class="enquiry-form" id="enquiry-form" action="/api/contact" method="post">
           <div class="enquiry-fields">
             <div class="enquiry-field"><label for="enquiry-name">Name</label><input id="enquiry-name" name="name" autocomplete="name" maxlength="100" required></div>
             <div class="enquiry-field"><label for="enquiry-email">Email</label><input id="enquiry-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
             <div class="enquiry-field"><label for="enquiry-company">Company</label><input id="enquiry-company" name="company" autocomplete="organization" maxlength="160" required></div>
-            <div class="enquiry-field"><label for="enquiry-service">What you need</label><select id="enquiry-service" name="service" required><option value="">Select a service</option>{{serviceOptions}}<option value="Something else">Something else</option></select></div>
+            <div class="enquiry-field"><label for="enquiry-service">What you need <span>(optional)</span></label><select id="enquiry-service" name="service"><option value="">Select a service</option>{{serviceOptions}}<option value="Something else">Something else</option></select></div>
             <div class="enquiry-field enquiry-field-wide"><label for="enquiry-timeline">Timeline <span>(optional)</span></label><input id="enquiry-timeline" name="timeline" maxlength="100"></div>
-            <div class="enquiry-field enquiry-field-wide"><label for="enquiry-message">Message</label><textarea id="enquiry-message" name="message" rows="6" maxlength="5000" required></textarea></div>
+            <div class="enquiry-field enquiry-field-wide"><label for="enquiry-message">What are you building, and where could you use our help?</label><textarea id="enquiry-message" name="message" rows="6" maxlength="5000" required></textarea></div>
           </div>
           <div class="enquiry-honeypot" aria-hidden="true"><label for="enquiry-website">Leave this field empty</label><input id="enquiry-website" name="website" tabindex="-1" autocomplete="off"></div>
           <p class="enquiry-error" id="enquiry-error" role="alert" tabindex="-1" hidden></p>
@@ -151,7 +151,7 @@
           <noscript><p>You can email us directly using the address below.</p></noscript>
         </form>
         <div class="enquiry-success" id="enquiry-success" role="status" tabindex="-1" hidden><h2 id="enquiry-success-title">Thank you for your message.</h2><p>We’ll be in touch.</p></div>
-        <p class="enquiry-fallback">Prefer email? <a class="external-link" href="mailto:edakturk19@gmail.com">edakturk19@gmail.com</a></p>
+        <p class="enquiry-fallback">Prefer email? <a class="external-link" href="mailto:eda@pushtoprod.studio">eda@pushtoprod.studio</a></p>
         </section>
       </section>
     </section>

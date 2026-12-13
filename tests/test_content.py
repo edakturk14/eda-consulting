@@ -1,4 +1,3 @@
-import re
 import json
 import subprocess
 import struct
@@ -16,9 +15,18 @@ class Element:
         self.tag = tag
         self.attributes = dict(attributes)
         self.parent = parent
+        self.text = ""
 
     def has_class(self, name):
         return name in self.attributes.get("class", "").split()
+
+    def inside(self, ancestor):
+        node = self.parent
+        while node:
+            if node is ancestor:
+                return True
+            node = node.parent
+        return False
 
 
 class Page(HTMLParser):
@@ -40,11 +48,18 @@ class Page(HTMLParser):
         if tag not in VOID_ELEMENTS:
             self.handle_endtag(tag)
 
+    def handle_data(self, data):
+        for element in self.stack:
+            element.text += data
+
     def handle_endtag(self, tag):
         if not self.stack or self.stack[-1].tag != tag:
             self.errors.append(f"Unexpected closing tag: {tag}")
         else:
             self.stack.pop()
+
+    def by_id(self, name):
+        return next(e for e in self.elements if e.attributes.get("id") == name)
 
 
 def webp_dimensions(path):
@@ -63,15 +78,88 @@ class ContentTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pages = {name: Page((ROOT / name / "index.html").read_text()) for name in ("work", "writing")}
+        cls.home = Page((ROOT / "index.html").read_text())
+        cls.services = Page((ROOT / "work-with-us/index.html").read_text())
+        cls.docs = Page((ROOT / "work/docs-readiness/index.html").read_text())
+        brief = Page((ROOT / "work/release-brief/index.html").read_text())
+        cls.all_pages = [cls.home, cls.services, cls.docs, brief, *cls.pages.values()]
         data = subprocess.check_output(["node", "--input-type=module", "-e", "import {items} from './content/gallery.mjs'; console.log(JSON.stringify(items))"], cwd=ROOT, text=True)
         cls.items = json.loads(data)
 
     def test_balanced_markup_and_unique_ids(self):
-        for page in self.pages.values():
+        for page in self.all_pages:
             self.assertEqual(page.errors, [])
             self.assertEqual(page.stack, [])
             ids = [e.attributes["id"] for e in page.elements if "id" in e.attributes]
             self.assertEqual(len(ids), len(set(ids)))
+
+            for element in page.elements:
+                for attr in ("aria-labelledby", "aria-controls", "aria-describedby", "for"):
+                    for target in element.attributes.get(attr, "").split():
+                        self.assertIn(target, ids, f"Broken {attr} reference on {element.tag}: {target}")
+
+    def test_about_owns_founder_bio_and_team_logos(self):
+        about = self.home.by_id("about")
+        self.assertEqual(about.tag, "section")
+        self.assertEqual(about.attributes["aria-labelledby"], "about-heading")
+        for name, tag, label in [("about-heading", "h2", "About"), ("about-teams-title", "h3", "Teams I’ve worked with")]:
+            heading = self.home.by_id(name)
+            self.assertTrue(heading.inside(about))
+            self.assertEqual((heading.tag, heading.text.strip()), (tag, label))
+        self.assertIn("I’m the founder of Push to Prod Studio.", about.text)
+        self.assertIn("I joined Hyperlane as its first developer relations hire.", about.text)
+        teams = next(e for e in self.home.elements if e.has_class("history-logos"))
+        self.assertTrue(teams.inside(about))
+        self.assertEqual(teams.attributes["aria-labelledby"], "about-teams-title")
+        logos = [e for e in self.home.elements if e.has_class("history-wordmark")]
+        self.assertTrue(all(e.tag == "img" and e.inside(teams) for e in logos))
+        self.assertEqual([e.attributes["alt"] for e in logos], ["Hyperlane", "BuidlGuidl", "Ethereum Foundation", "World Bank Group", "Cisco"])
+
+    def test_home_links_to_matching_services(self):
+        offers = self.home.by_id("how-we-can-help")
+        links = [e for e in self.home.elements if e.tag == "a" and e.inside(offers) and e.parent.tag == "h3"]
+        cards = [e for e in self.services.elements if e.has_class("service-card")]
+        self.assertEqual(len(cards), 4)
+        self.assertEqual([e.attributes["href"] for e in links], ["/work-with-us/#" + c.attributes["id"] for c in cards])
+        self.assertEqual([e.text for e in links], [e.text for e in self.services.elements if e.tag == "h3" and e.parent in cards])
+
+    def test_home_testimonials_link_to_original_quotes(self):
+        quotes = [e for e in self.home.elements if e.has_class("testimonial-card")]
+        self.assertEqual(len(quotes), 3)
+        originals = {e.attributes["href"]: e.parent.parent for e in self.services.elements if e.has_class("testimonial-source")}
+        for quote in quotes:
+            source, = [e for e in self.home.elements if e.has_class("testimonial-source") and e.inside(quote)]
+            excerpt, = [e for e in self.home.elements if e.tag == "blockquote" and e.inside(quote)]
+            self.assertTrue(excerpt.text.strip())
+            self.assertIn(" ".join(excerpt.text.split()), " ".join(originals[source.attributes["href"]].text.split()))
+
+    def test_selected_writing_links_to_distinct_archive_posts(self):
+        self.assertEqual(self.home.by_id("home-writing-title").text.strip(), "Selected writing")
+        selected = [e.attributes["href"] for e in self.home.elements if e.has_class("home-writing-title")]
+        archive = {e.attributes["href"] for e in self.pages["writing"].elements if e.has_class("writing-row-title")}
+        work = {e.attributes["href"] for e in self.home.elements if e.has_class("home-project-main")}
+        self.assertEqual(len(selected), 4)
+        self.assertEqual(len(set(selected)), 4)
+        self.assertTrue(set(selected) <= archive)
+        self.assertTrue(set(selected).isdisjoint(work))
+
+    def test_production_enquiry(self):
+        form = self.services.by_id("enquiry-form")
+        self.assertTrue(form.inside(self.services.by_id("project-enquiry")))
+        self.assertEqual((form.attributes["action"], form.attributes["method"].lower()), ("/api/contact", "post"))
+        for name in ("name", "email", "company", "service", "timeline", "message"):
+            control = self.services.by_id("enquiry-" + name)
+            self.assertTrue(control.inside(form))
+            self.assertEqual("required" in control.attributes, name not in ("service", "timeline"))
+        fallback = next(e for e in self.services.elements if e.has_class("enquiry-fallback"))
+        email, = [e for e in self.services.elements if e.tag == "a" and e.inside(fallback)]
+        self.assertEqual(email.text.strip(), "eda@pushtoprod.studio")
+        self.assertEqual(email.attributes["href"], "mailto:" + email.text.strip())
+
+    def test_docs_readiness_beta(self):
+        self.assertEqual(self.docs.by_id("docs-title").text, "Docs Readiness Check")
+        self.assertTrue(any(e.has_class("wip") and e.text == "Beta" for e in self.docs.elements))
+        self.assertEqual(self.docs.by_id("docs-form").tag, "form")
 
     def test_all_cards_visible_without_javascript(self):
         for section, page in self.pages.items():
@@ -129,7 +217,7 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(image.attributes.get("style"), "object-fit:contain")
 
     def test_external_links_keep_security_attributes(self):
-        for page in self.pages.values():
+        for page in self.all_pages:
             for element in page.elements:
                 if element.attributes.get("target") == "_blank":
                     self.assertTrue({"noopener", "noreferrer"}.issubset(element.attributes.get("rel", "").split()))

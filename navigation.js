@@ -3,7 +3,8 @@
   const main = document.querySelector('#main');
   const links = [...document.querySelectorAll('.nav-link')];
   if (!main || !links.length || !window.fetch || !window.DOMParser || !window.history.pushState) return;
-  const routes = new Set(links.map(link => new URL(link.href).pathname));
+  const destinations = links.map(link => new URL(link.href));
+  const routes = new Set(destinations.map(url => url.pathname));
   const history = window.history;
   const announcement = document.querySelector('#page-announcement');
   const parse = html => new DOMParser().parseFromString(html, 'text/html');
@@ -14,6 +15,17 @@
   let scrollFrame;
   // Capture the initial, unenhanced content before the carousel/motion scripts run.
   const pages = new Map([[pageKey(renderedURL), Promise.resolve(parse(document.documentElement.outerHTML))]]);
+
+  // Services and the enquiry form share a page. Prefer an exact fragment match.
+  function markNavigation(url) {
+    const matches = destination => destination.pathname === url.pathname;
+    const section = destinations.findIndex(destination => matches(destination) && destination.hash === url.hash);
+    const active = section >= 0 ? section : destinations.findIndex(destination => matches(destination) && !destination.hash);
+    links.forEach((link, index) => {
+      if (index === active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+  }
 
   function captureFocus() {
     let element = document.activeElement;
@@ -126,11 +138,7 @@
         updateMetadata(page);
       }
       renderedURL = url;
-      links.forEach(link => {
-        const destination = new URL(link.href);
-        if (!destination.hash && destination.pathname === url.pathname) link.setAttribute('aria-current', 'page');
-        else link.removeAttribute('aria-current');
-      });
+      markNavigation(url);
       main.removeAttribute('aria-busy');
       if (replaceContent) {
         document.dispatchEvent(new CustomEvent('site:page-ready', {detail:{navigation:true, restoring:fromHistory}}));
@@ -172,6 +180,7 @@
     const url = new URL(location.href);
     if (pageKey(url) === pageKey(renderedURL)) {
       renderedURL = url;
+      markNavigation(url);
       rememberPosition();
     }
   });
@@ -180,6 +189,7 @@
     scrollFrame = requestAnimationFrame(rememberPosition);
   }, {passive:true});
   window.addEventListener('pagehide', rememberPosition);
+  markNavigation(renderedURL);
   history.scrollRestoration = 'manual';
   rememberPosition();
 })();
