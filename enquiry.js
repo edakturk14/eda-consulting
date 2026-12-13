@@ -1,5 +1,11 @@
 // Enhance the form after both full loads and the site's internal navigation.
 (() => {
+  // Keep the draft only for internal page swaps. Retry the same submission ID
+  // if navigation interrupted a send that the server may already have received.
+  const draftFields = ['name', 'email', 'company', 'service', 'timeline', 'message'];
+  let draft = {};
+  let submissionId;
+
   function connectEnquiry() {
     const form = document.querySelector('#enquiry-form');
     if (!form) return () => {};
@@ -9,13 +15,13 @@
     const error = form.querySelector('#enquiry-error');
     const success = document.querySelector('#enquiry-success');
     let pending = false;
-    let submissionId;
+    for (const [name, value] of Object.entries(draft)) form.elements.namedItem(name).value = value;
     button.disabled = false;
     form.addEventListener('input', event => event.target.setCustomValidity?.(''), {signal});
     form.addEventListener('change', event => event.target.setCustomValidity?.(''), {signal});
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (pending || !form.reportValidity()) return;
+      if (pending || form.hidden || !form.reportValidity()) return;
       pending = true;
       button.disabled = true;
       button.textContent = 'Sending…';
@@ -36,6 +42,8 @@
           signal:request.signal
         });
         const result = await response.json();
+        // A late response belongs to the form that was just replaced.
+        if (signal.aborted) return;
         if (!response.ok || result.ok !== true) {
           if (result.errors) {
             for (const [name, message] of Object.entries(result.errors)) form.elements.namedItem(name)?.setCustomValidity(message);
@@ -43,7 +51,10 @@
           if (typeof result.error === 'string') feedback = result.error;
           throw new Error('Submission rejected');
         }
+        draft = {};
+        submissionId = undefined;
         form.hidden = true;
+        form.reset();
         document.querySelectorAll('[data-enquiry-prompt]').forEach(prompt => {prompt.hidden = true;});
         document.querySelectorAll('[data-enquiry-region]').forEach(region => region.setAttribute('aria-labelledby', 'enquiry-success-title'));
         success.hidden = false;
@@ -67,7 +78,13 @@
         form.removeAttribute('aria-busy');
       }
     }, {signal});
-    return () => events.abort();
+    return () => {
+      if (signal.aborted) return;
+      if (!form.hidden) {
+        for (const name of draftFields) draft[name] = form.elements.namedItem(name).value;
+      }
+      events.abort();
+    };
   }
   let cleanup = connectEnquiry();
   document.addEventListener('site:before-render', () => cleanup());

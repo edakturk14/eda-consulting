@@ -4,6 +4,7 @@
 function legacyDestination(hash) {
   if (hash === '#work-with-me') return '/work-with-us/';
   let [section, id] = hash.replace(/^#/, '').split('/');
+  if (section === 'experience' || hash === '#background-title') return '/#about';
   if (section === 'events' || section === 'photos') {
     const targets = {'ethgunu-stage':'card-ethgunu-stage', fireside:'card-fireside', volunteers:'card-ethgunu', cannes:'card-ethcc-intents'};
     return `/work/#${targets[id] || 'work-talks'}`;
@@ -11,8 +12,8 @@ function legacyDestination(hash) {
   const aliases = {talks:'work', 'other-work':'work', judging:'work', home:''};
   if (section === 'judging') id = 'judging';
   if (Object.hasOwn(aliases, section)) section = aliases[section];
-  else if (!['experience', 'work', 'writing'].includes(section)) return null;
-  return `/${section ? `${section}/` : ''}${id ? `#${section === 'experience' ? '' : 'card-'}${encodeURIComponent(id)}` : ''}`;
+  else if (!['work', 'writing'].includes(section)) return null;
+  return `/${section ? `${section}/` : ''}${id ? `#card-${encodeURIComponent(id)}` : ''}`;
 }
 
 // Enhance only the Writing page; static HTML still exposes the whole archive
@@ -96,7 +97,9 @@ if (typeof document !== 'undefined') {
     const batchSize = 9;
     let active = saved?.active || 'all';
     let limit = saved?.limit || batchSize;
-    const matches = item => active === 'all' || item.dataset.writingFilter === active;
+    const matches = item => active === 'all'
+      ? item.dataset.featured !== 'true'
+      : item.dataset.writingFilter === active;
     function render(announce = false) {
       const matchingArchive = archive.filter(matches);
       archive.forEach(item => {item.hidden = true;});
@@ -133,8 +136,10 @@ if (typeof document !== 'undefined') {
       let target;
       try {target = document.getElementById(decodeURIComponent(location.hash.slice(1)));} catch {return;}
       if (!target || !archive.includes(target)) return;
-      active = 'all';
-      limit = Math.max(batchSize, Math.ceil((archive.indexOf(target) + 1) / batchSize) * batchSize);
+      // Featured posts have a visible archive row only in their topic filter.
+      active = target.dataset.featured === 'true' ? target.dataset.writingFilter : 'all';
+      const index = archive.filter(matches).indexOf(target);
+      limit = Math.ceil((index + 1) / batchSize) * batchSize;
       render();
       target.scrollIntoView({block:'start'});
     }
@@ -173,14 +178,11 @@ if (typeof document !== 'undefined') {
   const $ = selector => document.querySelector(selector);
   const mobileViewport = window.matchMedia('(max-width: 700px)');
   const mobileMenu = $('.mobile-menu-toggle');
-  const contactMenu = $('.header-contact');
-  let contactHadFocusOnPointerDown = false;
   const themeControls = $('.theme-controls');
 
   // Keep theme controls in the top bar at every size; social links live below main.
   if (themeControls) $('.identity-actions').insertBefore(themeControls, mobileMenu);
   function setMobileMenu(open) {
-    if (!open && contactMenu) contactMenu.open = false;
     $('.sidebar').dataset.menuOpen = String(open);
     mobileMenu.setAttribute('aria-expanded', String(open));
     mobileMenu.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
@@ -189,33 +191,11 @@ if (typeof document !== 'undefined') {
   mobileMenu.addEventListener('click', () => setMobileMenu(mobileMenu.getAttribute('aria-expanded') !== 'true'));
   $('.skip-link')?.addEventListener('click', () => setMobileMenu(false));
   document.addEventListener('site:navigate', () => setMobileMenu(false));
-  contactMenu?.addEventListener('focusout', event => {
-    // Pointer dismissal waits for click so an in-flow menu cannot move its target mid-gesture.
-    if (!contactHadFocusOnPointerDown && event.relatedTarget && !contactMenu.contains(event.relatedTarget)) contactMenu.open = false;
-  });
-  document.addEventListener('pointerdown', () => {
-    contactHadFocusOnPointerDown = contactMenu?.contains(document.activeElement) ?? false;
-  });
   document.addEventListener('keydown', event => {
-    contactHadFocusOnPointerDown = false;
-    if (event.key === 'Escape' && contactMenu?.open) {
-      contactMenu.open = false;
-      contactMenu.querySelector('summary').focus();
-      return;
-    }
     if (event.key === 'Escape' && mobileViewport.matches && mobileMenu.getAttribute('aria-expanded') === 'true') {
       setMobileMenu(false);
       mobileMenu.focus();
     }
-  });
-  document.addEventListener('click', event => {
-    const focusMovedToPage = contactHadFocusOnPointerDown && document.activeElement === document.body;
-    contactHadFocusOnPointerDown = false;
-    if (!contactMenu?.open) return;
-    if (contactMenu.contains(event.target) && !event.target.closest('a')) return;
-    const focusWasInside = contactMenu.contains(document.activeElement) || focusMovedToPage;
-    contactMenu.open = false;
-    if (focusWasInside) contactMenu.querySelector('summary').focus();
   });
   mobileViewport.addEventListener('change', () => {
     setMobileMenu(false);

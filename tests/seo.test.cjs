@@ -53,7 +53,7 @@ test('each route has aligned search, sharing, canonical and linked page metadata
     assert.equal(person.affiliation['@id'], studio['@id']);
     assert.notEqual(studio['@id'], person['@id']);
     assert.equal(website.publisher['@id'], studio['@id']);
-    assert.equal(webpage.about['@id'], ['home','work-with-me'].includes(page.id) ? studio['@id'] : person['@id']);
+    assert.equal(webpage.about['@id'], ['home','work-with-me','release-brief','docs-readiness'].includes(page.id) ? studio['@id'] : person['@id']);
     assert.equal(person.url, `${origin}/#about`);
     assert.equal(studio.mainEntityOfPage['@id'], `${origin}/#webpage`);
     if (page.id === 'home') assert.equal(webpage.mainEntity['@id'], studio['@id']);
@@ -82,13 +82,19 @@ test('identity and service data describe the visible person and existing service
   assert.ok(!graph(html).some(node => node['@type'] === 'ProfessionalService'), 'No physical business is implied');
   const offers = business.hasOfferCatalog.itemListElement;
   assert.equal(offers.length, 4);
+  const cards = [...visible.matchAll(/<article\b[^>]*class="service-card"[^>]*>[\s\S]*?<\/article>/g)].map(match => match[0]);
+  assert.equal(cards.length, offers.length);
   for (const [index, {itemOffered:service}] of offers.entries()) {
-    assert.equal(service.name, services[index].name);
-    assert.ok(visible.includes(`<h3>${service.name}</h3>`));
-    assert.ok(visible.includes(service.description));
+    const source = services[index];
+    const card = cards[index];
+    assert.equal(service.name, source.name);
+    assert.equal(service.description, source.description);
+    assert.ok(card.includes(`id="${source.id}"`));
+    assert.ok(card.includes(`<h3>${service.name}</h3>`));
+    assert.ok(card.includes(service.description));
     assert.equal(service.provider['@id'], studio['@id']);
     assert.ok(!('price' in offers[index]));
-    for (const example of services[index].examples) assert.ok(visible.includes(`<li>${example}</li>`));
+    for (const example of source.examples) assert.ok(card.includes(`<li>${example}</li>`));
   }
   const faq = visible.match(/<section class="services-faq"[\s\S]*?<\/section>/)[0];
   assert.match(faq, /<h2[^>]*>FAQ<\/h2>/);
@@ -101,9 +107,9 @@ test('identity and service data describe the visible person and existing service
     assert.equal(summary, question.question);
     assert.ok(content.replace(/<[^>]*>/g, '').includes(question.answer), 'Answers remain in static HTML without JavaScript');
   }
-  assert.ok(faq.includes('href="mailto:edakturk19@gmail.com"'));
   assert.match(faq, /href="#project-enquiry" data-native-link>Fill out the form below<\/a>/);
-  assert.match(faq, /href="mailto:edakturk19@gmail.com">email us<\/a>/);
+  assert.ok(faq.includes('href="mailto:eda@pushtoprod.studio">email us</a>'));
+  assert.ok(visible.includes('href="mailto:eda@pushtoprod.studio">eda@pushtoprod.studio</a>'));
   const faqData = graph(html).find(node => node['@type'] === 'FAQPage');
   assert.equal(faqData['@id'], graph(html)[0].hasPart['@id']);
   assert.equal(faqData.isPartOf['@id'], graph(html)[0]['@id']);
@@ -120,11 +126,14 @@ test('the optional reading guide uses only current canonical pages and approved 
   const guide = read('llms.txt');
   assert.ok(guide.startsWith(`# ${studio.name}\n\n> ${studio.description}\n`));
   assert.equal(meta(read('index.html'), 'description'), studio.description);
-  for (const service of services) assert.ok(guide.includes(`- [${service.name}](${origin}/work-with-us/#services-title): ${service.description}\n`));
+  assert.equal(new Set(services.map(service => service.id)).size, services.length);
+  for (const service of services) {
+    assert.match(service.id, /^[a-z][a-z0-9-]*$/);
+    assert.ok(guide.includes(`- [${service.name}](${origin}/work-with-us/#${service.id}): ${service.description}\n`));
+  }
   const entries = guide.split('\n').filter(line => line.startsWith('- '));
   assert.equal(entries.length, services.length + pages.length + identity.profiles.length);
   for (const entry of entries) assert.match(entry, /^- \[[^\]]+\]\(https:\/\/[^)]+\)(?:: .+)?$/, 'Each section entry must be a link, not an unparsed plain bullet');
-  assert.ok(read('work-with-us/index.html').includes('id="services-title"'));
   for (const page of pages) {
     assert.ok(guide.includes(`[${page.title}](${origin}${page.path}): ${page.description}`));
     assert.ok(read(`.${page.path}index.html`).includes('<link rel="describedby" href="/llms.txt" type="text/plain"'));
@@ -132,7 +141,8 @@ test('the optional reading guide uses only current canonical pages and approved 
   for (const url of identity.profiles) assert.ok(guide.includes(`](${url})`));
   const sitemap = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
   assert.deepEqual(sitemap, pages.map(page => `${origin}${page.path}`));
-  assert.doesNotMatch(guide, /\/events\/|\/api\/|\.preview\.|vercel\.app/);
+  assert.ok(!sitemap.includes(`${origin}/experience/`));
+  assert.doesNotMatch(guide, /\/experience\/|\/events\/|\/api\/|\.preview\.|vercel\.app/);
 });
 
 test('sharing asset is a real 1200 by 630 PNG', async () => {
@@ -161,14 +171,14 @@ test('one origin edit changes generated URLs without changing live hosting setti
     if (cname !== null) fs.writeFileSync(path.join(sandbox, 'CNAME'), cname);
     fs.writeFileSync(path.join(sandbox, 'content/site.mjs'), originalConfig.replace(/export const origin = '[^']+';/, "export const origin = 'https://edaakturk.com';"));
     execFileSync(process.execPath, ['scripts/build.mjs'], {cwd:sandbox, stdio:'pipe'});
-    for (const route of ['', 'experience/', 'work/', 'writing/', 'work-with-us/', 'events/']) {
+    for (const route of ['', 'experience/', 'work/', 'work/release-brief/', 'work/docs-readiness/', 'writing/', 'work-with-us/', 'events/']) {
       const html = fs.readFileSync(path.join(sandbox, route, 'index.html'), 'utf8');
       assert.ok(html.includes('https://edaakturk.com/'));
       assert.ok(!html.includes('https://www.edatweets.com'));
     }
     assert.match(fs.readFileSync(path.join(sandbox, 'robots.txt'), 'utf8'), /Sitemap: https:\/\/edaakturk\.com\/sitemap\.xml/);
     const sitemap = fs.readFileSync(path.join(sandbox, 'sitemap.xml'), 'utf8');
-    assert.equal((sitemap.match(/<loc>https:\/\/edaakturk\.com/g) || []).length, 5);
+    assert.equal((sitemap.match(/<loc>https:\/\/edaakturk\.com/g) || []).length, 6);
     assert.ok(!sitemap.includes('www.edatweets.com'));
     const guide = fs.readFileSync(path.join(sandbox, 'llms.txt'), 'utf8');
     assert.ok(guide.includes('](https://edaakturk.com/work-with-us/)'));

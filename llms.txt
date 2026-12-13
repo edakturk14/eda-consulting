@@ -1,19 +1,20 @@
 # Push to Prod Studio
 
-> We help technical teams explain their products, reach developers, and grow through technical content, developer education, and community programs.
+> We help technical companies explain their products, reach developers, and grow.
 
 ## Services
 
-- [Technical Content & Education](https://www.edaakturk.com/work-with-us/#services-title): Help technical and non-technical audiences understand complex technology.
-- [Product Communications](https://www.edaakturk.com/work-with-us/#services-title): Introduce new products and features with clear messaging.
-- [Developer Experience](https://www.edaakturk.com/work-with-us/#services-title): Make the path from signup to a working integration easier.
-- [Community & Growth](https://www.edaakturk.com/work-with-us/#services-title): Help developers discover your product and build a community around it.
+- [Product Communications](https://www.edaakturk.com/work-with-us/#product-communications): We help you introduce new products and features, explain why they matter, and reach the right audience.
+- [Technical Content & Education](https://www.edaakturk.com/work-with-us/#technical-content): We turn the knowledge inside your engineering team into articles, tutorials, videos, and workshops that people can learn from.
+- [Developer Experience](https://www.edaakturk.com/work-with-us/#developer-experience): We identify where developers get stuck and improve the documentation, examples, and onboarding experience that take them from signup to their first working integration.
+- [Community & Growth](https://www.edaakturk.com/work-with-us/#community-growth): We help you reach developers, give them reasons to try your product, and build programs that keep them involved.
 
 ## Pages
 
-- [Push to Prod Studio](https://www.edaakturk.com/): We help technical teams explain their products, reach developers, and grow through technical content, developer education, and community programs.
-- [Eda Akturk’s Experience | Push to Prod Studio](https://www.edaakturk.com/experience/): Explore the work of our founder, Eda Akturk, at Hyperlane, BuidlGuidl, the World Bank Group, Cisco, and GE.
-- [Developer Programs, Demos & Talks | Push to Prod Studio](https://www.edaakturk.com/work/): Explore developer programs, product demos, talks, and workshops by our founder, Eda Akturk, including BuidlGuidl Batches, The Builder Show, and work at Hyperlane.
+- [Push to Prod Studio](https://www.edaakturk.com/): We help technical companies explain their products, reach developers, and grow.
+- [Developer Programs, Demos & Talks | Push to Prod Studio](https://www.edaakturk.com/work/): Explore developer programs, demos, talks, and workshops, including BuidlGuidl Batches, The Builder Show, and work at Hyperlane.
+- [Release Brief | Push to Prod Studio](https://www.edaakturk.com/work/release-brief/): Turn a public GitHub repository, release, or pull request into a developer marketing brief with a launch checklist and sources.
+- [Docs Readiness Check | Push to Prod Studio](https://www.edaakturk.com/work/docs-readiness/): Check a public documentation URL for llms.txt, clean Markdown, copy-paste quickstarts, page structure, and agent extras.
 - [Writing by Eda Akturk | Push to Prod Studio](https://www.edaakturk.com/writing/): Read articles and tutorials about AI, crypto, marketing, and technology by Eda Akturk. Browse selected writing and subscribe on Substack.
 - [Work with us | Push to Prod Studio](https://www.edaakturk.com/work-with-us/): Work with Push to Prod Studio on technical content, developer relations, product launches, developer onboarding, and hands-on training.
 

@@ -3,7 +3,8 @@
   const main = document.querySelector('#main');
   const links = [...document.querySelectorAll('.nav-link')];
   if (!main || !links.length || !window.fetch || !window.DOMParser || !window.history.pushState) return;
-  const routes = new Set(links.map(link => new URL(link.href).pathname));
+  const destinations = links.map(link => new URL(link.href));
+  const routes = new Set(destinations.map(url => url.pathname));
   const history = window.history;
   const announcement = document.querySelector('#page-announcement');
   const parse = html => new DOMParser().parseFromString(html, 'text/html');
@@ -14,6 +15,17 @@
   let scrollFrame;
   // Capture the initial, unenhanced content before the carousel/motion scripts run.
   const pages = new Map([[pageKey(renderedURL), Promise.resolve(parse(document.documentElement.outerHTML))]]);
+
+  // Services and the enquiry form share a page. Prefer an exact fragment match.
+  function markNavigation(url) {
+    const matches = destination => destination.pathname === url.pathname;
+    const section = destinations.findIndex(destination => matches(destination) && destination.hash === url.hash);
+    const active = section >= 0 ? section : destinations.findIndex(destination => matches(destination) && !destination.hash);
+    links.forEach((link, index) => {
+      if (index === active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+  }
 
   function captureFocus() {
     let element = document.activeElement;
@@ -95,15 +107,16 @@
     } else {
       let target;
       try {target = url.hash && document.getElementById(decodeURIComponent(url.hash.slice(1)));} catch {}
-      if (target) target.scrollIntoView({
-        behavior:smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant',
-        block:'start'
-      });
-      else window.scrollTo({left:0, top:0, behavior:'instant'});
+      if (target) {
+        // Keep nearby anchors easy to follow without sweeping through several screens.
+        const animate = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          && Math.abs(target.getBoundingClientRect().top) <= 1.5 * window.innerHeight;
+        target.scrollIntoView({behavior:animate ? 'smooth' : 'instant', block:'start'});
+      } else window.scrollTo({left:0, top:0, behavior:'instant'});
       return target;
     }
   }
-  async function navigate(url, {fromHistory = false, position, sectionJump = false} = {}) {
+  async function navigate(url, {fromHistory = false, position} = {}) {
     const id = ++navigationId;
     const savedFocus = fromHistory ? history.state?.edaFocus : null;
     const replaceContent = pageKey(url) !== pageKey(renderedURL);
@@ -125,20 +138,15 @@
         updateMetadata(page);
       }
       renderedURL = url;
-      links.forEach(link => {
-        const destination = new URL(link.href);
-        if (!destination.hash && destination.pathname === url.pathname) link.setAttribute('aria-current', 'page');
-        else link.removeAttribute('aria-current');
-      });
+      markNavigation(url);
       main.removeAttribute('aria-busy');
       if (replaceContent) {
         document.dispatchEvent(new CustomEvent('site:page-ready', {detail:{navigation:true, restoring:fromHistory}}));
         if (announcement) announcement.textContent = document.title;
       }
-      // Enhancements may change page height (for example, the desktop showcase).
-      // User-initiated Projects jumps travel once to the measured sticky offset.
-      // Bookmarks, cross-page positioning and history restoration stay immediate.
-      const target = placePage(url, position, sectionJump && !fromHistory && !replaceContent);
+      // Only user-initiated anchors on the current page scroll smoothly.
+      // Apply the measured sticky offset after page enhancements have run.
+      const target = placePage(url, position, !fromHistory && !replaceContent);
       // History restores the original control, not the section just left behind.
       focusElement((fromHistory ? restoreFocus(savedFocus) : target) || main);
       rememberPosition();
@@ -156,7 +164,7 @@
     const url = destinationFor(link);
     if (!url) return;
     event.preventDefault();
-    return navigate(url, {sectionJump:link.hasAttribute('data-work-section')});
+    return navigate(url);
   });
   const prefetch = event => {
     const url = destinationFor(event.target.closest('a[href]'));
@@ -172,6 +180,7 @@
     const url = new URL(location.href);
     if (pageKey(url) === pageKey(renderedURL)) {
       renderedURL = url;
+      markNavigation(url);
       rememberPosition();
     }
   });
@@ -180,6 +189,7 @@
     scrollFrame = requestAnimationFrame(rememberPosition);
   }, {passive:true});
   window.addEventListener('pagehide', rememberPosition);
+  markNavigation(renderedURL);
   history.scrollRestoration = 'manual';
   rememberPosition();
 })();

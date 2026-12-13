@@ -33,7 +33,7 @@ export function structuredData(page) {
     description:page.description,
     inLanguage:'en',
     isPartOf:{'@id':websiteID},
-    about:{'@id':['home', 'work-with-me'].includes(page.id) ? studioID : personID},
+    about:{'@id':['home', 'work-with-me', 'release-brief', 'docs-readiness'].includes(page.id) ? studioID : personID},
   };
   // Every route is understandable on its own, with the same linked identity.
   const graph = [webpage, {
@@ -87,5 +87,5 @@ export function structuredData(page) {
 // A small optional reading guide, not a ranking signal or crawler permission.
 // Reuse approved copy so it cannot drift into a separate marketing page.
 export function llmsText() {
-  return `# ${studio.name}\n\n> ${studio.description}\n\n## Services\n\n${services.map(service => `- [${service.name}](${origin}/work-with-us/#services-title): ${service.description}`).join('\n')}\n\n## Pages\n\n${pages.map(page => `- [${page.title}](${origin}${page.path}): ${page.description}`).join('\n')}\n\n## Founder profiles (${identity.name})\n\n${identity.profiles.map(url => `- [${new URL(url).hostname}](${url})`).join('\n')}\n`;
+  return `# ${studio.name}\n\n> ${studio.description}\n\n## Services\n\n${services.map(service => `- [${service.name}](${origin}/work-with-us/#${service.id}): ${service.description}`).join('\n')}\n\n## Pages\n\n${pages.map(page => `- [${page.title}](${origin}${page.path}): ${page.description}`).join('\n')}\n\n## Founder profiles (${identity.name})\n\n${identity.profiles.map(url => `- [${new URL(url).hostname}](${url})`).join('\n')}\n`;
 }

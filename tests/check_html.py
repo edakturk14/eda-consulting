@@ -5,8 +5,8 @@ from urllib.parse import urlsplit, unquote
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTES = ['/', '/experience/', '/work/', '/writing/', '/work-with-us/']
-NAV_ROUTES = ['/work/', '/writing/', '/work-with-us/', '/#about']
+ROUTES = ['/', '/work/', '/work/release-brief/', '/work/docs-readiness/', '/writing/', '/work-with-us/']
+NAV_ROUTES = ['/work/', '/work-with-us/#services-title', '/writing/', '/#about', '/work-with-us/']
 
 
 class Page(HTMLParser):
@@ -19,7 +19,8 @@ class Page(HTMLParser):
         self.navigation = []
         self.canonical = None
         self.cards = 0
-        self.roles = 0
+        self.noindex = False
+        self.refresh = None
         self.file = file
         self.feed(file.read_text())
 
@@ -32,8 +33,11 @@ class Page(HTMLParser):
             self.headings += 1
         if tag == 'article':
             self.cards += 'card' in attrs.get('class', '').split()
-            self.roles += 'experience-role' in attrs.get('class', '').split()
             assert 'hidden' not in attrs, f'Hidden content in {self.file}'
+        if tag == 'meta' and attrs.get('name') == 'robots':
+            self.noindex = 'noindex' in attrs['content']
+        if tag == 'meta' and attrs.get('http-equiv', '').lower() == 'refresh':
+            self.refresh = attrs['content'].replace(' ', '')
         if tag in ('a', 'link') and 'href' in attrs:
             self.links.append(attrs['href'])
         if 'src' in attrs:
@@ -52,12 +56,15 @@ class Page(HTMLParser):
 
 pages = {route: Page(ROOT / route.lstrip('/') / 'index.html') for route in ROUTES}
 site_origin = pages['/'].canonical.rstrip('/')
-assert {'about', 'background-title'} <= pages['/'].ids, 'Keep the clean About target and legacy bookmarks working'
+assert {'about', 'about-heading', 'about-teams-title'} <= pages['/'].ids
 for route, page in pages.items():
     assert page.headings == 1, f'Expected one main heading: {route}'
-    assert page.current == ([route] if route in NAV_ROUTES else []), f'Incorrect active navigation: {route}'
+    assert not page.noindex and page.refresh is None, f'Unexpected noindex or redirect: {route}'
+    active = '/work/' if route in ('/work/release-brief/', '/work/docs-readiness/') else route
+    assert page.current == ([active] if active in NAV_ROUTES else []), f'Incorrect active navigation: {route}'
     assert page.canonical == site_origin + route
     assert page.navigation == NAV_ROUTES, f'Incorrect navigation: {route}'
+    assert {link for link in page.links if link.startswith('mailto:')} == {'mailto:eda@pushtoprod.studio'}, f'Incorrect email: {route}'
     assert '{{' not in page.file.read_text(), f'Unrendered template: {route}'
     for link in page.links:
         url = urlsplit(link)
@@ -71,10 +78,16 @@ for route, page in pages.items():
             file = ROOT / target_route.lstrip('/')
             assert file.is_file(), f'Missing asset: {route} → {link}'
 
-assert pages['/work/'].cards == 14
+assert pages['/work/'].cards == 16
+assert '/work/release-brief/' in pages['/work/'].links
+assert '/work/docs-readiness/' in pages['/work/'].links
+assert '/work/#work-tools' in pages['/work/release-brief/'].links
+assert '/work/#work-tools' in pages['/work/docs-readiness/'].links
 assert pages['/writing/'].cards == 3
-assert pages['/experience/'].roles == 5
+experience = Page(ROOT / 'experience/index.html')
+assert experience.noindex and experience.refresh == '0;url=/#about', 'Redirect old experience bookmarks to About'
+assert '/#about' in experience.links and not experience.headings
 sitemap = ET.parse(ROOT / 'sitemap.xml')
 urls = [node.text for node in sitemap.findall('.//{*}loc')]
-assert urls == [page.canonical for page in pages.values()]
-print(f'Checked {len(pages)} static pages, {sum(page.cards for page in pages.values())} portfolio cards, 5 roles, navigation, metadata, sitemap, and all local links/assets.')
+assert sorted(urls) == sorted(page.canonical for page in pages.values())
+print(f'Checked {len(pages)} static pages, {sum(page.cards for page in pages.values())} portfolio cards, the Experience redirect, navigation, metadata, sitemap, and all local links/assets.')

@@ -19,10 +19,11 @@ npm test
 
 ## Editing
 
-- `content/home.html`: homepage introduction, About and contact prompt.
-- `content/services.mjs`: service cards, enquiry options and FAQ.
+- `content/home.html`: homepage introduction, featured testimonials, About and contact prompt. Old Experience links point to About.
+- `content/services.mjs`: homepage service summaries, service cards, enquiry options and FAQ.
 - `content/work-with-me.html`: services page, recommendations and contact form.
 - `content/gallery.mjs`: selected projects and proof links.
+- `content/release-brief.html`, `release-brief.css` and `release-brief.js`: the Release Brief tool under Projects → Tools.
 - `content/writing-posts.json` and `content/writing.mjs`: Writing archive and selected posts.
 - `content/site.mjs`: route metadata and canonical origin.
 - `content/seo.mjs`: linked identity/service/FAQ data and the generated `llms.txt` reading guide.
@@ -33,7 +34,7 @@ Commit the generated HTML after rebuilding. Keep the existing artwork and suppli
 
 ## Search and AI reading
 
-The build generates route-specific metadata, canonical URLs, linked Schema.org data, `robots.txt`, `sitemap.xml` and `llms.txt`. Push to Prod Studio is an `Organization` and service provider, separately linked to Eda’s `Person` identity; no physical location is claimed. Service and FAQ markup reuse the visible service cards and answers. The shared layout links to the small `llms.txt` guide, which reuses existing page descriptions, services and profile links. This is an optional reading aid, not a Google requirement or a guarantee of indexing, rankings, rich results or AI citations. Public pages are static HTML and the general robots rule allows search crawlers; no JavaScript is required to read the page content or FAQ answers.
+The build generates route-specific metadata, canonical URLs, linked Schema.org data, `robots.txt`, `sitemap.xml` and `llms.txt`. Service and FAQ markup reuse the visible service cards and answers; the studio is the service provider and Eda is its founder. Push to Prod Studio is an `Organization`, separately linked to Eda’s `Person` identity; no physical location is claimed. The shared layout links to the small `llms.txt` guide, which reuses existing page descriptions, services and profile links. This is an optional reading aid, not a Google requirement or a guarantee of indexing, rankings, rich results or AI citations. Public pages are static HTML and the general robots rule allows search crawlers; no JavaScript is required to read the page content or FAQ answers.
 
 ## Separate deployment
 
@@ -43,7 +44,7 @@ Use `npm run build` as the build command and the repository root as the static o
 
 ## Contact form
 
-The form requires name, email, company, service and message; Timeline is optional. The fixed temporary recipient is `edakturk96@gmail.com`. The visible fallback remains `edakturk19@gmail.com`.
+The form requires name, email, company and message. Service and timeline are optional. The fixed temporary recipient is `edakturk96@gmail.com`. Public email links use `eda@pushtoprod.studio`.
 
 Configure server-only environment variables on this website’s **new** hosting project:
 

@@ -1,10 +1,9 @@
 /* Home composition uses the shared palette, type and contact-card components. */
-.home-page { --about-link:var(--accent); --home-section-gap:var(--section-gap); }
+.home-page { --home-section-gap:var(--space-80); margin-top:46px; }
 .home-page > section + section { margin-top:var(--home-section-gap); }
-.home-page .home-intro { padding-top:var(--space-64); }
-.home-page .home-intro h1 { max-width:880px; }
-.home-links .home-secondary { --button-background:transparent; --button-text:var(--ink); --button-hover:var(--surface-hover); border:var(--border-subtle); }
-.home-page .home-history { margin-top:var(--space-96); }
+.home-page .home-intro { display:flow-root; }
+.home-page .home-intro h1 { max-width:880px; text-wrap:balance; }
+.home-links .home-secondary { --button-background:transparent; --button-text:var(--ink); --button-hover:var(--surface-hover); border:var(--border-control); }
 .home-background { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,.62fr); column-gap:var(--space-48); align-items:start; }
 .home-background > .home-section-title { grid-column:1; grid-row:1; }
 .home-background > .bio { grid-column:1; grid-row:2; }
@@ -14,18 +13,40 @@
 @media(hover:hover) { .home-portrait:hover img { filter:brightness(1); } }
 .home-background > .home-section-title, .home-background > .bio { width:100%; max-width:660px; margin-inline:0; }
 .home-background .home-section-title { margin-bottom:var(--space-24); }
-.home-background .bio { font-size:var(--text-body); line-height:1.7; }
-.home-background .bio p { margin:0 0 var(--space-20); }
+.home-background .bio { font-size:17px; line-height:1.62; }
+.home-background .bio p { margin:0 0 var(--space-20); text-wrap:pretty; }
+.home-background .bio p:first-child { color:var(--ink); font-size:19px; font-weight:var(--weight-medium); line-height:1.45; }
 .home-background .bio p:last-child { margin-bottom:0; }
-.home-background .bio a { color:var(--about-link); font-weight:var(--weight-regular); text-decoration:underline; text-underline-offset:4px; }
 .home-page .home-contact { max-width:none; overflow-wrap:anywhere; }
 .home-contact > .contact-card { margin-top:0; }
 .home-contact > .contact-card p { margin-top:0; }
+.about-teams { grid-column:1 / -1; max-width:660px; }
+.about-teams h3 { margin:0 0 var(--space-16); font:var(--weight-medium) var(--text-interface)/1.5 var(--font-body); color:var(--muted); }
+@media(min-width:701px) {
+  .about-teams { margin-top:var(--space-36); }
+  .home-background .history-logos { width:100%; gap:var(--space-16); justify-content:space-between; }
+  .home-background .history-logos li { min-width:0; }
+  .home-background .history-logos img { max-width:100%; height:auto; }
+}
+.offer-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-28) var(--space-48); }
+.offer-list article { border-top:var(--border-subtle); padding-top:var(--space-20); }
+.offer-list h3 { font-size:var(--text-card); letter-spacing:-.15px; line-height:var(--leading-heading); font-weight:var(--weight-medium); margin:0 0 var(--space-8); }
+.offer-list h3 a { transition:color var(--motion-base); }
+.offer-list h3 a:is(:hover,:focus-visible) { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
+.offer-list p { color:var(--body-copy); font-size:var(--text-body); line-height:var(--leading-body); margin:0; text-wrap:pretty; }
+.quote-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-16); }
+@media(max-width:899px) {
+  .quote-grid { grid-template-columns:1fr; }
+  .offer-list { column-gap:var(--space-28); }
+}
 @media(max-width:700px) {
   .home-background { grid-template-columns:minmax(0,1fr); row-gap:var(--space-24); }
   .home-background > .home-section-title, .home-background > .bio, .home-portrait { grid-column:1; grid-row:auto; }
   .home-background .home-section-title { margin-bottom:0; }
+  .home-background .bio { font-size:16px; }
+  .home-background .bio p:first-child { font-size:18px; }
+  .offer-list { grid-template-columns:minmax(0,1fr); gap:var(--space-20); }
+  .offer-list article { padding-top:var(--space-16); }
   .home-portrait { width:100%; max-width:260px; }
-  .home-page .home-intro { padding-top:var(--space-32); }
-  .home-page .home-history { margin-top:var(--space-64); }
+  .home-page { margin-top:23px; --home-section-gap:var(--space-56); }
 }

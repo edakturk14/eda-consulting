@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="243" viewBox="0 0 640 360" role="img" aria-labelledby="rb-title rb-desc">
+<title id="rb-title">From a GitHub release to a release brief</title>
+<desc id="rb-desc">A GitHub release with its merged pull requests feeds a brief with tabs for the brief, action plan and sources.</desc>
+<style>
+text{font-family:Inter,'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif;fill:#DCDEE2}
+.cap{font-size:17px;fill:#A2A6BD}
+.bar{fill:#2A2E50}
+</style>
+<defs>
+<linearGradient id="rb-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0A0B1C"/><stop offset="1" stop-color="#161B40"/></linearGradient>
+<radialGradient id="rb-glow" cx="72%" cy="50%" r="55%"><stop stop-color="#5367F0" stop-opacity=".3"/><stop offset="1" stop-color="#5367F0" stop-opacity="0"/></radialGradient>
+<pattern id="rb-dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#2A2E52"/></pattern>
+<g id="rb-pr" fill="none" stroke="#A371F7" stroke-width="2.4" stroke-linecap="round"><circle cx="4" cy="3" r="3.4"/><circle cx="4" cy="25" r="3.4"/><circle cx="18" cy="16" r="3.4"/><path d="M4 6.5v15M4 7c0 6 5 9 10.5 9"/></g>
+</defs>
+<rect width="640" height="360" fill="url(#rb-bg)"/>
+<rect width="640" height="360" fill="url(#rb-dots)" opacity=".55"/>
+<rect width="640" height="360" fill="url(#rb-glow)"/>
+
+<text class="cap" x="36" y="52">GitHub release</text>
+<rect x="36" y="68" width="244" height="250" rx="14" fill="#0E1024" stroke="#2D3156"/>
+<g fill="none" stroke="#A2A6BD" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M58 94v13l12 12 13-13-12-12z"/></g>
+<circle cx="64" cy="100" r="2" fill="#A2A6BD"/>
+<text x="94" y="113" font-size="22" font-weight="600">v2.5.0</text>
+<rect x="176" y="93" width="72" height="28" rx="14" fill="none" stroke="#3FB950" stroke-opacity=".75" stroke-width="1.5"/>
+<text x="212" y="112.5" text-anchor="middle" font-size="15" fill="#56D364">Latest</text>
+<rect class="bar" x="58" y="138" width="196" height="10" rx="5"/>
+<rect class="bar" x="58" y="158" width="144" height="10" rx="5"/>
+<path d="M36 186h244" stroke="#2D3156"/>
+<use href="#rb-pr" x="58" y="202"/><rect class="bar" x="94" y="210" width="150" height="10" rx="5"/>
+<use href="#rb-pr" x="58" y="242"/><rect class="bar" x="94" y="250" width="118" height="10" rx="5"/>
+<use href="#rb-pr" x="58" y="282"/><rect class="bar" x="94" y="290" width="136" height="10" rx="5"/>
+
+<path d="M290 193h30" stroke="#5A69B8" stroke-width="2.4" stroke-dasharray="3 6" stroke-linecap="round"/>
+<circle cx="336" cy="193" r="14" fill="#0E1024" stroke="#A5B5FF" stroke-width="2.4"/>
+<path d="M330 193h11m-5-5 5 5-5 5" fill="none" stroke="#A5B5FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+<text class="cap" x="360" y="52">Release brief</text>
+<rect x="360" y="68" width="244" height="250" rx="14" fill="#11142D" stroke="#4E5EB0" stroke-width="1.5"/>
+<text x="380" y="104" font-size="17" fill="#A5B5FF">Brief</text>
+<text x="436" y="104" font-size="17" fill="#8F94B3">Plan</text>
+<text x="488" y="104" font-size="17" fill="#8F94B3">Sources</text>
+<path d="M380 114h40" stroke="#A5B5FF" stroke-width="2.4"/>
+<path d="M360 124h244" stroke="#2D3156"/>
+<text x="380" y="156" font-size="15" fill="#A5B5FF">What to announce</text>
+<rect x="380" y="168" width="196" height="12" rx="6" fill="#3B4378"/>
+<rect x="380" y="188" width="140" height="12" rx="6" fill="#3B4378"/>
+<path d="M360 218h244" stroke="#2D3156"/>
+<g fill="none" stroke="#A5B5FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M382 243l5 5 9-10"/><path d="M382 275l5 5 9-10"/></g>
+<rect class="bar" x="408" y="238" width="150" height="10" rx="5"/>
+<rect class="bar" x="408" y="270" width="112" height="10" rx="5"/>
+<rect x="380" y="298" width="204" height="6" rx="3" fill="#2A2E50"/><rect x="380" y="298" width="102" height="6" rx="3" fill="#A5B5FF"/>
+</svg>

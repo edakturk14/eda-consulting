@@ -31,10 +31,23 @@ test('sends plain text only to Eda, with the visitor as reply-to and no exposed 
   assert.equal(s.sent[0].url, 'https://api.resend.com/emails');
   assert.deepEqual(s.sent[0].email.to, ['edakturk96@gmail.com']);
   assert.equal(s.sent[0].email.reply_to, valid.email);
+  assert.equal(s.sent[0].email.subject, `Website enquiry: ${valid.service}`);
   assert.equal(s.sent[0].email.html, undefined);
   assert.match(s.sent[0].email.text, /^Name: Preview tester\n/);
   assert.match(s.sent[0].email.text, /Timeline: Not supplied/);
   assert.doesNotMatch(JSON.stringify(result), /test-only-key|Authorization|test-receipt/);
+});
+
+test('accepts a blank or omitted service and still labels the enquiry clearly', async () => {
+  const s = await setup();
+  const withoutService = {...valid};
+  delete withoutService.service;
+  for (const body of [withoutService, {...valid, service:''}]) {
+    assert.equal((await s.request(body)).status, 200);
+    const {subject, text} = s.sent.at(-1).email;
+    assert.equal(subject, 'Website enquiry');
+    assert.match(text, /What you need: Not supplied/);
+  }
 });
 
 test('includes the supplied timeline in the enquiry email without a budget field', async () => {
@@ -53,7 +66,7 @@ test('a filled honeypot is silently discarded without sending mail', async () =>
 
 test('rejects invalid, missing, oversized and injected fields without sending mail', async () => {
   const s = await setup();
-  for (const fields of [{name:''}, {email:'invalid'}, {email:'a@example.com\r\nBcc: other@example.com'}, {company:[]}, {service:'Unlisted'}, {timeline:'x'.repeat(101)}, {message:''}, {message:'x'.repeat(5001)}]) {
+  for (const fields of [{name:''}, {email:'invalid'}, {email:'a@example.com\r\nBcc: other@example.com'}, {company:[]}, {service:'Unlisted'}, {service:[]}, {service:'x'.repeat(101)}, {timeline:'x'.repeat(101)}, {message:''}, {message:'x'.repeat(5001)}]) {
     const result = await s.request({...valid, ...fields});
     assert.equal(result.status, 400);
     assert.ok(result.body.errors[Object.keys(fields)[0]]);

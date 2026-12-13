@@ -4,7 +4,7 @@ const {readFileSync} = require('node:fs');
 const {runInNewContext} = require('node:vm');
 const source = readFileSync(require.resolve('../navigation.js'), 'utf8');
 const origin = 'https://preview.example';
-const routes = ['/', '/experience/', '/work/', '/writing/', '/work-with-us/'];
+const routes = ['/#about', '/work-with-us/', '/work/', '/writing/', '/work-with-us/#services-title'];
 
 function setup({automatic = true, onPageReady, mobile = false, reduced = false, siteOrigin = origin} = {}) {
   const origin = siteOrigin;
@@ -32,7 +32,7 @@ function setup({automatic = true, onPageReady, mobile = false, reduced = false, 
       closest(selector) {return selector === 'a[href]' ? this : selector === '#site-navigation' && options.navigation ? this : null;}
     };
   }
-  const links = routes.map(path => anchor(path === '/' ? '/#about' : path, {navigation:true}));
+  const links = routes.map(path => anchor(path, {navigation:true}));
   const toggle = {...anchor('/'), ...attributeNode({'aria-expanded':'false'}), getClientRects() {return mobile ? [{}] : [];}};
   const main = {
     ...attributeNode(), id:'main',
@@ -58,13 +58,14 @@ function setup({automatic = true, onPageReady, mobile = false, reduced = false, 
     pushState(value, _, href) {this.state = value; address = new URL(href); state.pushes++;}
   };
   const window = {
-    history, scrollX:0, scrollY:0,
+    history, scrollX:0, scrollY:0, innerHeight:800,
     matchMedia() {return {matches:reduced};},
     scrollTo({left,top}) {this.scrollX = left; this.scrollY = top;},
     addEventListener(type,handler) {windowHandlers.set(type,handler);}
   };
-  const targets = new Map(['buidlguidl','about','background-title','work-videos','work-talks'].map(id => [id, {
+  const targets = new Map(['project-enquiry','services-title','about','selected-work','product-communications','work-videos','work-talks'].map(id => [id, {
     ...attributeNode(), id,
+    getBoundingClientRect() {return {top:540 - window.scrollY};},
     matches() {return this.getAttribute('tabindex') !== null;},
     closest() {return null;},
     scrollIntoView(options) {this.scrollOptions = options; window.scrollY = 540;},
@@ -140,15 +141,15 @@ test('page links replace only main content and update URL, title, metadata, and 
   const page = setup();
   const sidebarLinks = page.links;
   page.window.scrollY = 400;
-  const event = await page.click('/experience/');
+  const event = await page.click('/work-with-us/');
   assert.equal(event.defaultPrevented, true);
-  assert.equal(page.state.page, '/experience/');
-  assert.equal(page.document.title, 'Page /experience/');
-  assert.equal(page.metadata.get('link[rel="canonical"]').getAttribute('href'), 'https://www.edatweets.com/experience/');
+  assert.equal(page.state.page, '/work-with-us/');
+  assert.equal(page.document.title, 'Page /work-with-us/');
+  assert.equal(page.metadata.get('link[rel="canonical"]').getAttribute('href'), 'https://www.edatweets.com/work-with-us/');
   for (const field of ['title', 'description', 'image']) {
-    assert.equal(page.metadata.get(`meta[name="twitter:${field}"]`).getAttribute('content'), 'Metadata /experience/');
+    assert.equal(page.metadata.get(`meta[name="twitter:${field}"]`).getAttribute('content'), 'Metadata /work-with-us/');
   }
-  assert.equal(page.metadata.get('#site-structured-data').textContent, JSON.stringify({route:'/experience/'}));
+  assert.equal(page.metadata.get('#site-structured-data').textContent, JSON.stringify({route:'/work-with-us/'}));
   assert.equal(page.links, sidebarLinks);
   assert.equal(page.links[1].getAttribute('aria-current'), 'page');
   assert.equal(page.links[0].getAttribute('aria-current'), null);
@@ -156,7 +157,7 @@ test('page links replace only main content and update URL, title, metadata, and 
   assert.equal(page.window.scrollY, 0);
   assert.equal(page.state.pushes, 1);
   assert.equal(page.state.focus, 1);
-  assert.equal(page.announcement.textContent, 'Page /experience/');
+  assert.equal(page.announcement.textContent, 'Page /work-with-us/');
   assert.deepEqual(page.state.events, ['site:navigate','site:before-render','site:page-ready']);
   assert.deepEqual(page.state.fallbacks, []);
 });
@@ -167,14 +168,34 @@ test('About reaches its section without falsely marking the homepage as the curr
   assert.equal(page.state.page, '/');
   assert.equal(page.window.scrollY, 540);
   assert.equal(page.state.targetFocus, 'about');
+  assert.equal(page.document.getElementById('about').scrollOptions.behavior, 'instant');
   assert.equal(page.document.getElementById('about').getAttribute('tabindex'), '-1');
   page.state.targetBlur();
   assert.equal(page.document.getElementById('about').getAttribute('tabindex'), null);
-  assert.ok(page.links.every(link => link.getAttribute('aria-current') === null));
+  assert.equal(page.links[0].getAttribute('aria-current'), 'page');
   await page.click('/');
   assert.ok(page.links.every(link => link.getAttribute('aria-current') === null));
   await page.click('/writing/');
   assert.equal(page.links[3].getAttribute('aria-current'), 'page');
+});
+test('About and Explore our work scroll smoothly only on intentional same-page visits', async () => {
+  for (const id of ['about', 'selected-work']) {
+    const path = '/#' + id;
+    const page = setup();
+    await page.click(path);
+    const target = page.document.getElementById(id);
+    assert.equal(target.scrollOptions.behavior, 'smooth');
+    assert.equal(page.document.activeElement, target);
+    await page.pop('/', {x:0,y:0});
+    await page.pop(path);
+    assert.equal(target.scrollOptions.behavior, 'instant');
+    assert.equal(page.state.pushes, 1);
+    assert.deepEqual(page.state.requests, []);
+
+    const reduced = setup({reduced:true});
+    await reduced.click(path);
+    assert.equal(reduced.document.getElementById(id).scrollOptions.behavior, 'instant');
+  }
 });
 test('Projects section links animate only intentional same-page jumps and keep history and focus', async () => {
   const page = setup();
@@ -192,6 +213,18 @@ test('Projects section links animate only intentional same-page jumps and keep h
   assert.equal(page.window.scrollY, 700);
   assert.equal(page.state.pushes, 3);
   assert.deepEqual(page.state.requests, ['/work/']);
+});
+test('distant sections in either direction skip the animated scroll and receive focus', async () => {
+  for (const top of [3100, -2400]) {
+    const page = setup();
+    await page.click('/work/');
+    const target = page.document.getElementById('work-talks');
+    target.getBoundingClientRect = () => ({top});
+    await page.click('/work/#work-talks', {section:true});
+    assert.equal(target.scrollOptions.behavior, 'instant');
+    assert.equal(page.document.activeElement, target);
+    assert.equal(page.state.pushes, 2);
+  }
 });
 test('Projects reduced-motion jumps and cross-page bookmarks are immediate', async () => {
   const page = setup({reduced:true});
@@ -286,14 +319,27 @@ test('Back and Forward restore saved scroll without adding history or reloading 
 });
 test('cross-page anchors and same-page navigation do not refetch or duplicate history', async () => {
   const page = setup();
-  await page.click('/experience/#buidlguidl');
+  await page.click('/work-with-us/#services-title');
   assert.equal(page.window.scrollY, 540);
-  await page.click('/experience/#buidlguidl');
+  await page.click('/work-with-us/#services-title');
   assert.equal(page.state.pushes, 1);
-  assert.deepEqual(page.state.requests, ['/experience/']);
-  await page.click('/experience/');
+  assert.deepEqual(page.state.requests, ['/work-with-us/']);
+  assert.equal(page.links[4].getAttribute('aria-current'), 'page');
+  assert.equal(page.links[1].getAttribute('aria-current'), null);
+  await page.click('/work-with-us/');
+  assert.equal(page.links[4].getAttribute('aria-current'), null);
+  assert.equal(page.links[1].getAttribute('aria-current'), 'page');
   assert.equal(page.window.scrollY, 0);
   assert.equal(page.state.pushes, 2);
+});
+test('Work with us returns to the introduction from the on-page enquiry form', async () => {
+  const page = setup();
+  await page.click('/work-with-us/');
+  page.nativeHash('/work-with-us/#project-enquiry');
+  page.window.scrollY = 540;
+  await page.click('/work-with-us/');
+  assert.equal(page.window.scrollY, 0);
+  assert.deepEqual(page.state.requests, ['/work-with-us/']);
 });
 test('the latest click wins when page responses arrive out of order', async () => {
   const page = setup({automatic:false});
