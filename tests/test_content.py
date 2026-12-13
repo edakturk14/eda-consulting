@@ -102,7 +102,7 @@ class ContentTests(unittest.TestCase):
         about = self.home.by_id("about")
         self.assertEqual(about.tag, "section")
         self.assertEqual(about.attributes["aria-labelledby"], "about-heading")
-        for name, tag, label in [("about-heading", "h2", "About"), ("about-teams-title", "h3", "Teams I’ve worked with")]:
+        for name, tag, label in [("about-heading", "h2", "About"), ("about-teams-title", "h3", "Worked with")]:
             heading = self.home.by_id(name)
             self.assertTrue(heading.inside(about))
             self.assertEqual((heading.tag, heading.text.strip()), (tag, label))
@@ -117,11 +117,18 @@ class ContentTests(unittest.TestCase):
 
     def test_home_links_to_matching_services(self):
         offers = self.home.by_id("how-we-can-help")
-        links = [e for e in self.home.elements if e.tag == "a" and e.inside(offers) and e.parent.tag == "h3"]
+        links = [e for e in self.home.elements if e.tag == "a" and e.inside(offers)]
         cards = [e for e in self.services.elements if e.has_class("service-card")]
         self.assertEqual(len(cards), 4)
         self.assertEqual([e.attributes["href"] for e in links], ["/work-with-us/#" + c.attributes["id"] for c in cards])
-        self.assertEqual([e.text for e in links], [e.text for e in self.services.elements if e.tag == "h3" and e.parent in cards])
+        self.assertEqual([e.text.strip() for e in links], [
+            "Product messaging", "Technical content", "Developer experience", "Community growth",
+        ])
+        self.assertFalse(any(e.tag == "p" and e.inside(offers) for e in self.home.elements))
+        for link in links:
+            icons = [e for e in self.home.elements if e.tag == "svg" and e.inside(link)]
+            self.assertTrue(icons)
+            self.assertTrue(all(icon.attributes.get("aria-hidden") == "true" for icon in icons))
 
     def test_home_testimonials_link_to_original_quotes(self):
         quotes = [e for e in self.home.elements if e.has_class("testimonial-card")]

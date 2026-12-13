@@ -2,25 +2,25 @@
 export const services = [
   {
     id:'product-communications', name:'Product Communications',
-    short:'We help you decide what to announce, who needs to hear it, and what to show them.',
+    homeLabel:'Product messaging',
     description:'We help you introduce new products and features, explain why they matter, and reach the right audience.',
     examples:['Launch messaging and announcements', 'Feature explainers', 'Product demos'],
   },
   {
     id:'technical-content', name:'Technical Content & Education',
-    short:'We turn what your engineers know into tutorials, articles, and workshops.',
+    homeLabel:'Technical content',
     description:'We turn the knowledge inside your engineering team into articles, tutorials, videos, and workshops that people can learn from.',
     examples:['Articles, tutorials, and newsletters', 'AI explainers and presentations', 'Workshops and internal training'],
   },
   {
     id:'developer-experience', name:'Developer Experience',
-    short:'We find where developers get stuck between signup and their first working integration.',
+    homeLabel:'Developer experience',
     description:'We identify where developers get stuck and improve the documentation, examples, and onboarding experience that take them from signup to their first working integration.',
     examples:['Onboarding reviews', 'Documentation and quickstarts', 'Code examples and sample projects'],
   },
   {
     id:'community-growth', name:'Community & Growth',
-    short:'We design programs that give developers a reason to try your product and keep building with it.',
+    homeLabel:'Community growth',
     description:'We help you reach developers, give them reasons to try your product, and build programs that keep them involved.',
     examples:['Developer outreach and community programs', 'Event and hackathon planning', 'Technical talks and workshops'],
   },

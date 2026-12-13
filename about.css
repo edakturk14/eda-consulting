@@ -1,9 +1,8 @@
 /* Home composition uses the shared palette, type and contact-card components. */
-.home-page { --home-section-gap:var(--space-80); margin-top:46px; }
+.home-page { --home-section-gap:var(--space-80); margin-top:clamp(52px,5.5vw,76px); }
 .home-page > section + section { margin-top:var(--home-section-gap); }
 .home-page .home-intro { display:flow-root; }
 .home-page .home-intro h1 { max-width:880px; text-wrap:balance; }
-.home-links .home-secondary { --button-background:transparent; --button-text:var(--ink); --button-hover:var(--surface-hover); border:var(--border-control); }
 .home-background { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,.62fr); column-gap:var(--space-48); align-items:start; }
 .home-background > .home-section-title { grid-column:1; grid-row:1; }
 .home-background > .bio { grid-column:1; grid-row:2; }
@@ -28,16 +27,29 @@
   .home-background .history-logos li { min-width:0; }
   .home-background .history-logos img { max-width:100%; height:auto; }
 }
-.offer-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-28) var(--space-48); }
-.offer-list article { border-top:var(--border-subtle); padding-top:var(--space-20); }
-.offer-list h3 { font-size:var(--text-card); letter-spacing:-.15px; line-height:var(--leading-heading); font-weight:var(--weight-medium); margin:0 0 var(--space-8); }
-.offer-list h3 a { transition:color var(--motion-base); }
-.offer-list h3 a:is(:hover,:focus-visible) { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
-.offer-list p { color:var(--body-copy); font-size:var(--text-body); line-height:var(--leading-body); margin:0; text-wrap:pretty; }
+/* Service links use the entire icon and label as one target. */
+.icon-services { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-24); }
+.icon-services a { display:flex; align-items:flex-start; flex-direction:column; gap:var(--space-16); color:var(--ink); font-size:17px; line-height:1.35; letter-spacing:-.02em; font-weight:var(--weight-medium); }
+.icon-services span { display:inline-flex; align-items:center; gap:var(--space-8); }
+.service-drawing { display:block; color:var(--ink); }
+.service-drawing .paint { fill:var(--accent); fill-opacity:.16; stroke:none; }
+.service-drawing .highlight { stroke:var(--accent); stroke-width:1.9; }
+.home-arrow { color:var(--muted); flex-shrink:0; }
+.icon-services .home-arrow { width:13px; }
+.icon-services a:is(:hover,:focus-visible), .home-page a:is(:hover,:focus-visible) .home-arrow { color:var(--accent); }
+@media(prefers-reduced-motion:no-preference) {
+  .icon-services a, .service-drawing, .home-arrow { transition:color var(--motion-fast), transform var(--motion-base) var(--motion-ease); }
+  .icon-services a:is(:hover,:focus-visible) .service-drawing { transform:translateY(-3px); }
+  .home-page a:is(:hover,:focus-visible) .home-arrow { transform:translate(2px,-2px); }
+}
+@media(min-width:701px) and (max-width:980px) {
+  .icon-services { grid-template-columns:repeat(4,auto); justify-content:space-between; gap:14px; }
+  .icon-services a { font-size:clamp(14px,1.7vw,16px); }
+  .icon-services .home-arrow { display:none; }
+}
 .quote-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-16); }
 @media(max-width:899px) {
   .quote-grid { grid-template-columns:1fr; }
-  .offer-list { column-gap:var(--space-28); }
 }
 @media(max-width:700px) {
   .home-background { grid-template-columns:minmax(0,1fr); row-gap:var(--space-24); }
@@ -45,8 +57,15 @@
   .home-background .home-section-title { margin-bottom:0; }
   .home-background .bio { font-size:16px; }
   .home-background .bio p:first-child { font-size:18px; }
-  .offer-list { grid-template-columns:minmax(0,1fr); gap:var(--space-20); }
-  .offer-list article { padding-top:var(--space-16); }
   .home-portrait { width:100%; max-width:260px; }
-  .home-page { margin-top:23px; --home-section-gap:var(--space-56); }
+  .home-page { margin-top:clamp(34px,10vw,54px); --home-section-gap:var(--space-56); }
+  .icon-services { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-28) var(--space-16); }
+  .icon-services a { font-size:clamp(14px,3.74vw,17px); gap:10px; }
+  .service-drawing { width:32px; height:32px; }
+}
+@media(max-width:480px) {
+  .icon-services .home-arrow { display:none; }
+}
+@media(max-width:370px) {
+  .icon-services span { display:block; max-width:10ch; }
 }
