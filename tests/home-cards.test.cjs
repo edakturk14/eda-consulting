@@ -6,7 +6,7 @@ const escape = s => s.replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;
 test('the homepage hero publishes the approved intro, headline and description', () => {
   const html = readFileSync('index.html','utf8');
   assert.match(html, /<p class="eyebrow">Push to Prod Studio, by Eda Akturk<\/p>\s*<h1 id="home-title">/);
-  assert.ok(html.includes('id="history-title">I’ve worked with.</h2>'));
+  assert.ok(html.includes('id="history-title">I’ve worked with</h2>'));
   const [, heading] = html.match(/<h1 id="home-title">([^]*?)<\/h1>/);
   assert.equal(heading.replace(/<[^>]+>/g, ''), 'Making complicated technology easier to understand.');
   assert.equal(heading, '<span class="home-title-line">Making complicated technology</span> <span class="home-title-line">easier to understand.</span>');
@@ -25,20 +25,25 @@ test('About preserves the four-paragraph founder bio', () => {
   ]);
 });
 
-test('Home has the three requested static projects with their exact published content and destinations', async () => {
+test('Home links each project image and title together and retains the individual actions', async () => {
   const {items} = await import('../content/gallery.mjs');
   const html = readFileSync('index.html','utf8');
   const cards = [...html.matchAll(/<article class="home-project" data-project-card aria-labelledby="home-project-([^"]+)">([\s\S]*?)<\/article>/g)];
   assert.deepEqual(cards.map(match => match[1]), ['batches','web2-web3','chatgpt-question']);
+  const descriptions = {
+    batches:'Helped launch and run an Ethereum program with 24 cohorts and 200+ graduates.',
+    'chatgpt-question':'A step-by-step look at how ChatGPT turns a prompt into an answer, one token at a time.',
+  };
   for (const [,id,card] of cards) {
     const item = items.find(p => p.id === id);
-    assert.ok(card.includes(escape(item.title)));
-    assert.ok(card.includes(escape(item.description || item.meta)));
-    assert.ok(card.includes(`alt="${escape(item.alt)}"`));
-    for (const [label,url] of item.links) {
-      assert.ok(card.includes(`href="${escape(url)}"`));
-      assert.ok(card.includes(escape(label)));
-    }
+    const [, main, actions] = card.match(/<a class="home-project-main" ([\s\S]*?)<\/a>[\s\S]*?<div class="home-project-links">([\s\S]*?)<\/div>/);
+    assert.ok(main.includes(`href="${escape(item.links[0][1])}"`));
+    assert.ok(main.includes(`aria-labelledby="home-project-${id}"`));
+    assert.ok(main.includes(`alt="${escape(item.alt)}"`));
+    assert.ok(main.includes(`<h3 id="home-project-${id}">${escape(item.title)}</h3>`));
+    assert.ok(card.includes(`<p>${escape(descriptions[id] || item.description)}</p>`));
+    const destinations = [...actions.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+) <span/g)];
+    assert.deepEqual(destinations.map(([,url,label]) => [label,url]), item.links.map(pair => pair.map(escape)));
     assert.equal((card.match(/<img /g) || []).length, 1);
     assert.ok(!/\shidden(?:\s|>|=)/.test(card));
   }

@@ -57,167 +57,150 @@ test('enquiry service options are generated from the same source as the service 
   assert.deepEqual(options, ['', ...services.map(service => service.name), 'Something else']);
 });
 
-function setup({reduced = false} = {}) {
-  const frames = new Map();
-  let frameId = 0;
+function setup({reduced = false, width = 820} = {}) {
   class Element {
-    constructor() { this.handlers = new Map(); this.attributes = {}; this.hidden = false; this.children = []; this.scrollLeft = 0; this.scrollWidth = 1248; this.clientWidth = 820; this.style = {setProperty:(key, value) => {this[key] = value;}}; this.classList = {add:() => {}}; }
+    constructor() { this.handlers = new Map(); this.attributes = {}; }
     addEventListener(type, fn, {signal} = {}) {
       if (!this.handlers.has(type)) this.handlers.set(type, new Set());
       this.handlers.get(type).add(fn);
       signal?.addEventListener('abort', () => this.handlers.get(type).delete(fn), {once:true});
     }
-    emit(type, data = {}) { for (const fn of [...(this.handlers.get(type) || [])]) fn({preventDefault() {}, ...data}); }
+    emit(type, data = {}) {
+      for (const fn of [...(this.handlers.get(type) || [])]) fn({target:this, preventDefault() {}, ...data});
+    }
     setAttribute(key, value) { this.attributes[key] = value; }
-    contains(target) { return target === this || this.children.some(child => child.contains(target)); }
-    append(child) { this.children.push(child); child.parent = this; }
-    get firstElementChild() { return this.children[0]; }
-    getBoundingClientRect() { return {width:1248}; }
-    scrollBy({left}) { this.scrollLeft = Math.max(0, Math.min(this.scrollWidth - this.clientWidth, this.scrollLeft + left)); }
     querySelector(selector) { return this.selectors?.[selector]; }
-    querySelectorAll(selector) { return this.selectors?.[selector] || []; }
   }
-  const document = new Element();
-  const page = new Element();
-  const section = new Element();
-  const rows = [new Element()];
-  const controls = new Element();
-  const previous = new Element();
-  const next = new Element();
+
+  const document = new Element(), window = new Element(), section = new Element();
+  const controls = new Element(), previous = new Element(), next = new Element();
+  const preference = new Element();
+  preference.matches = reduced;
+  window.matchMedia = () => preference;
+  document.selectors = {'.work-with-me .testimonials':section};
+  const row = new Element();
+  section.selectors = {'.testimonial-row':row, '.testimonial-controls':controls};
   controls.selectors = {'[data-testimonials-previous]':previous, '[data-testimonials-next]':next};
-  rows.forEach(row => row.append(new Element()));
-  section.children = rows;
-  section.selectors = {'.testimonial-row':rows, '.testimonial-controls':controls};
-  page.selectors = {'.testimonials':section};
-  document.selectors = {'.work-with-me':page};
-  const preference = new Element(); preference.matches = reduced;
-  const observers = [];
-  class Observer {
-    constructor(fn) { this.fn = fn; observers.push(this); }
-    observe() { this.fn([{isIntersecting:true}]); }
-    disconnect() { this.disconnected = true; }
-  }
-  const window = new Element();
-  Object.assign(window, {matchMedia:() => preference, IntersectionObserver:Observer});
-  runInNewContext(source, {
-    document, window,
-    IntersectionObserver:Observer, AbortController,
-    requestAnimationFrame:fn => {frames.set(++frameId, fn); return frameId;},
-    cancelAnimationFrame:id => frames.delete(id)
-  });
-  const advance = now => {
-    const pending = [...frames.values()]; frames.clear(); pending.forEach(fn => fn(now));
+
+  const requests = [];
+  row.clientWidth = width;
+  row.scrollWidth = 1252;
+  row.scrollLeft = 0;
+  const cards = [0,316,632,948].map(offset => ({
+    offset, getBoundingClientRect() { return {left:80 + this.offset - row.scrollLeft}; }
+  }));
+  row.querySelectorAll = selector => selector === '.testimonial-card' ? cards : [];
+  row.scrollTo = ({left, behavior}) => {
+    requests.push({left, behavior});
+    // Leave smooth requests in flight until the test simulates a scroll.
+    if (behavior === 'instant') row.scrollLeft = left;
   };
-  return {document, window, page, section, rows, controls, previous, next, preference, observers, frames, advance};
+  runInNewContext(source, {document, window, AbortController});
+  return {document, window, section, row, cards, controls, previous, next, requests, preference};
 }
 
-test('click-only readers can reach every quote with reduced motion and no scrollbar', () => {
-  const s = setup({reduced:true});
-  const row = s.rows[0];
+test('testimonials stay still until requested and advance one card per click, including rapid clicks', () => {
+  const {row, controls, previous, next, requests} = setup();
   assert.equal(row.attributes['data-carousel-controls'], '');
-  row.clientWidth = 264;
-  s.window.emit('resize');
-  assert.equal(s.controls.hidden, false);
-  assert.equal(s.previous.attributes['aria-disabled'], 'true');
-  assert.equal(s.next.attributes['aria-disabled'], 'false');
-  for (let i = 0; i < 8; i++) s.next.emit('click');
-  assert.equal(row.scrollLeft, row.scrollWidth - row.clientWidth);
-  assert.equal(s.next.attributes['aria-disabled'], 'true');
-  assert.equal(s.frames.size, 0);
-  for (let i = 0; i < 8; i++) s.previous.emit('click');
-  assert.equal(row.scrollLeft, 0);
-  assert.equal(s.previous.attributes['aria-disabled'], 'true');
-  row.scrollLeft = 200;
+  assert.equal(controls.hidden, false);
+  assert.equal(previous.attributes['aria-disabled'], 'true');
+  assert.equal(next.attributes['aria-disabled'], 'false');
+  previous.emit('click');
+  assert.equal(requests.length, 0);
+  next.emit('click');
+  assert.deepEqual(requests, [{left:316, behavior:'smooth'}]);
+  row.scrollLeft = 54;
   row.emit('scroll');
-  assert.equal(s.previous.attributes['aria-disabled'], 'false');
-  row.clientWidth = row.scrollWidth;
-  s.window.emit('resize');
-  assert.equal(s.controls.hidden, true);
-  s.document.emit('site:before-render');
-  s.window.emit('resize');
-  s.next.emit('click');
-  assert.equal(row.scrollLeft, 200, 'Detached controls must not retain navigation handlers');
+  next.emit('click');
+  next.emit('click');
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1], {left:432, behavior:'smooth'}, 'Clamp the final step to the last visible edge');
+  row.scrollLeft = 432;
+  row.emit('scrollend');
+  assert.equal(next.attributes['aria-disabled'], 'true');
+  previous.emit('click');
+  assert.equal(requests.at(-1).left, 316, 'Return to the previous aligned card from a partial last step');
 });
 
-test('quotes move at fractional speeds, reverse at the ends, and pause for reading or manual control', () => {
-  const s = setup();
-  s.advance(100); s.advance(116);
-  assert.ok(s.rows[0].scrollLeft > 0 && s.rows[0].scrollLeft < 1);
-  s.section.emit('pointerenter', {pointerType:'mouse'});
-  assert.equal(s.frames.size, 0);
-  s.section.emit('pointerleave');
-  assert.equal(s.frames.size, 1);
-  s.section.emit('focusin', {target:s.rows[0]});
-  assert.equal(s.frames.size, 0);
-  s.section.emit('focusout', {relatedTarget:null});
-  assert.equal(s.frames.size, 1);
-  s.rows[0].scrollLeft = s.rows[0].scrollWidth - s.rows[0].clientWidth - 1;
-  s.document.emit('visibilitychange');
-  s.advance(200); s.advance(264);
-  assert.equal(s.rows[0].scrollLeft, 428);
-  s.advance(328);
-  assert.ok(s.rows[0].scrollLeft < 428);
-  s.rows[0].scrollLeft = 1;
-  s.document.emit('visibilitychange');
-  s.advance(400); s.advance(464);
-  assert.equal(s.rows[0].scrollLeft, 0);
-  s.advance(528);
-  assert.ok(s.rows[0].scrollLeft > 0);
-  s.document.emit('pointerdown', {pointerType:'touch', target:s.rows[0]});
-  assert.equal(s.frames.size, 0);
-  s.document.emit('pointerdown', {pointerType:'touch', target:s.page});
-  assert.equal(s.frames.size, 1);
+test('reduced motion uses instant scrolling and applies immediately to an in-flight request', () => {
+  const {preference, row, previous, next, requests} = setup({width:304});
+  next.emit('click');
+  preference.matches = true;
+  preference.emit('change');
+  assert.deepEqual(requests.at(-1), {left:316, behavior:'instant'});
+  for (let i = 0; i < 5; i++) next.emit('click');
+  assert.equal(row.scrollLeft, 948);
+  assert.equal(next.attributes['aria-disabled'], 'true');
+  for (let i = 0; i < 5; i++) previous.emit('click');
+  assert.equal(row.scrollLeft, 0);
+  assert.equal(previous.attributes['aria-disabled'], 'true');
+  preference.matches = false;
+  preference.emit('change');
+  next.emit('click');
+  assert.deepEqual(requests.at(-1), {left:316, behavior:'smooth'});
 });
 
-test('reduced motion stops auto-scroll, including live preference changes', () => {
-  const s = setup({reduced:true});
-  assert.equal(s.frames.size, 0);
-  s.rows.forEach(row => assert.equal(row.scrollLeft, 0));
-  s.preference.matches = false;
-  s.preference.emit('change');
-  assert.equal(s.frames.size, 1);
-  s.preference.matches = true;
-  s.preference.emit('change');
-  assert.equal(s.frames.size, 0);
-});
-
-test('arrow keys pan without skipping text, including narrow screens and focused links', () => {
-  for (const width of [820, 264]) {
-    const s = setup({reduced:true});
-    for (const row of s.rows) {
-      row.clientWidth = width;
-      row.emit('keydown', {key:'ArrowRight', target:row});
-      assert.equal(row.scrollLeft, Math.min(row.scrollWidth - width, width * 0.8));
-      assert.ok(row.scrollLeft <= width);
-      row.emit('keydown', {key:'ArrowLeft', target:row});
-      assert.equal(row.scrollLeft, 0);
-      const link = {};
-      let prevented = 0;
-      for (const key of ['ArrowRight', 'ArrowLeft']) {
-        row.emit('keydown', {key, target:link, preventDefault:() => prevented++});
-        assert.equal(row.scrollLeft, 0);
-      }
-      assert.equal(prevented, 2);
-      row.emit('keydown', {key:'Enter', target:link, preventDefault:() => prevented++});
-      assert.equal(prevented, 2);
-    }
+test('native swipe and wheel input take over from pending clicks, with no drift from fractional stops', () => {
+  for (const type of ['pointerdown', 'wheel']) {
+    const {row, next, previous, requests, cards} = setup({width:304});
+    cards[2].offset = 632.25;
+    next.emit('click');
+    row.emit(type);
+    row.scrollLeft = 632;
+    row.emit('scroll');
+    assert.equal(previous.attributes['aria-disabled'], 'false');
+    next.emit('click');
+    assert.equal(requests.at(-1).left, 948);
+    row.scrollLeft = 948;
+    row.emit('scroll');
+    assert.equal(next.attributes['aria-disabled'], 'true');
+    row.scrollLeft = 0;
+    row.emit('scroll');
+    assert.equal(previous.attributes['aria-disabled'], 'true');
+    assert.equal(next.attributes['aria-disabled'], 'false');
   }
 });
 
-test('soft navigation cleans up animation without duplicating quotes or accumulating listeners', () => {
-  const s = setup();
-  assert.equal(s.rows[0].children.length, 1);
-  s.document.emit('site:before-render');
-  assert.equal(s.frames.size, 0);
-  assert.equal(s.rows[0].children.length, 1);
-  assert.equal(s.observers[0].disconnected, true);
-  for (let i = 0; i < 3; i++) s.document.emit('site:page-ready');
-  assert.equal(s.rows[0].children.length, 1);
-  assert.equal(s.frames.size, 1);
-  s.section.emit('pointerenter', {pointerType:'mouse'});
-  assert.equal(s.frames.size, 0);
-  s.section.emit('pointerleave');
-  assert.equal(s.frames.size, 1);
+test('resize uses the new card positions and hides controls if all testimonials fit', () => {
+  const {row, window, cards, next, controls, requests} = setup({reduced:true});
+  row.clientWidth = row.scrollWidth;
+  window.emit('resize');
+  assert.equal(controls.hidden, true);
+  next.emit('click');
+  assert.equal(requests.length, 0);
+  row.clientWidth = 264;
+  row.scrollWidth = 1092;
+  cards.forEach((card, i) => {card.offset = i * 276;});
+  window.emit('resize');
+  assert.equal(controls.hidden, false);
+  next.emit('click');
+  assert.equal(row.scrollLeft, 276);
+});
+
+test('arrows move the focused row one card and keep focused links and browser shortcuts intact', () => {
+  const {row, requests} = setup({reduced:true});
+  row.emit('keydown', {key:'ArrowRight'});
+  assert.equal(row.scrollLeft, 316);
+  row.emit('keydown', {key:'ArrowLeft'});
+  assert.equal(row.scrollLeft, 0);
+  let prevented = 0;
+  const link = {target:{}, preventDefault:() => prevented++};
+  for (const key of ['ArrowRight', 'ArrowLeft', 'Enter']) row.emit('keydown', {...link, key});
+  row.emit('keydown', {key:'ArrowRight', altKey:true, preventDefault:() => prevented++});
+  assert.equal(prevented, 2);
+  assert.equal(requests.length, 2);
+});
+
+test('soft navigation removes listeners and reconnects without duplicating actions', () => {
+  const {document, row, next, requests} = setup({reduced:true});
+  document.emit('site:before-render');
+  next.emit('click');
+  row.emit('keydown', {key:'ArrowRight'});
+  assert.equal(requests.length, 0);
+  for (let i = 0; i < 3; i++) document.emit('site:page-ready');
+  next.emit('click');
+  assert.equal(requests.length, 1);
+  assert.equal(row.scrollLeft, 316);
 });
 
 test('testimonials lead with the Devcon award and specific work endorsements, without duplicates', () => {

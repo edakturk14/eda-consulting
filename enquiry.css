@@ -4,7 +4,7 @@
 .enquiry-field-wide { grid-column:1/-1; }
 .enquiry-field label { color:var(--ink); font-size:16px; line-height:1.5; }
 .enquiry-field label span { color:var(--body-copy); }
-.enquiry-field :is(input,select,textarea) { width:100%; min-width:0; min-height:48px; padding:12px; border:var(--border-subtle); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; font-size:16px; line-height:1.5; }
+.enquiry-field :is(input,select,textarea) { width:100%; min-width:0; min-height:48px; padding:12px; border:var(--border-control); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; font-size:16px; line-height:1.5; }
 .enquiry-field textarea { resize:vertical; }
 .enquiry-field :is(input,select,textarea):focus-visible { outline:2px solid var(--accent-focus); outline-offset:var(--focus-offset); }
 .enquiry-form .button-primary { margin-top:var(--space-24); }
