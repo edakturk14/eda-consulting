@@ -24,7 +24,6 @@ html { scroll-padding-top: 112px; }
 .identity { display: block; padding: 0; }
 .name { display:flex; align-items:center; min-height:var(--control-target); font:var(--weight-strong) 20px/1.2 var(--font-body); letter-spacing: -.65px; }
 .brand-wordmark { display:block; width:134px; height:auto; color:var(--ink); }
-.brand-wordmark-light { filter:url(#wordmark-ink); }
 .brand-wordmark-dark { display:none; }
 :root[data-theme='dark'] .brand-wordmark-light { display:none; }
 :root[data-theme='dark'] .brand-wordmark-dark { display:block; }
