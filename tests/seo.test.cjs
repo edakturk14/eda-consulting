@@ -104,8 +104,16 @@ test('identity and service data describe the visible person and existing service
     assert.equal(summary, question.question);
     assert.ok(content.replace(/<[^>]*>/g, '').includes(question.answer), 'Answers remain in static HTML without JavaScript');
   }
-  assert.match(faq, /href="#project-enquiry" data-native-link>Fill out the form below<\/a>/);
-  assert.ok(faq.includes('href="mailto:hello@pushtoprod.studio">email us</a>'));
+  assert.deepEqual(questions.map(item => item.question), [
+    'Who do you work with?',
+    'Can we start with one project?',
+    'Do we need a project brief?',
+    'Who will we work with?',
+    'What do you need from our team?',
+    'What happens after we reach out?',
+  ]);
+  assert.ok(visible.indexOf('id="project-enquiry"') > visible.indexOf(faq));
+  assert.match(visible, /href="#project-enquiry" data-native-link>Tell us what you’re building<\/a>/);
   assert.ok(visible.includes('href="mailto:hello@pushtoprod.studio">hello@pushtoprod.studio</a>'));
   const faqData = graph(html).find(node => node['@type'] === 'FAQPage');
   assert.equal(faqData['@id'], graph(html)[0].hasPart['@id']);

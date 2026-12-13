@@ -171,12 +171,7 @@ for (const page of pages) {
     content = content.replace('{{serviceOptions}}', services.map(service => `<option value="${escape(service.name)}">${escape(service.name)}</option>`).join(''));
     content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card" id="${escape(service.id)}">${serviceIcon(service.id)}<h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p><ul role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
     content = content.replace('{{serviceQuestions}}', questions.map(question => {
-      let answer = escape(question.answer);
-      if (question.contact) {
-        answer = answer.replace('Fill out the form below', '<a class="external-link" href="#project-enquiry" data-native-link>Fill out the form below</a>')
-          .replace('email us', `<a class="external-link" href="mailto:${contactEmail}">email us</a>`);
-      }
-      return `<details class="service-question"><summary>${escape(question.question)}<svg class="faq-toggle" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></summary><div class="service-answer"><p>${answer}</p></div></details>`;
+      return `<details class="service-question"><summary>${escape(question.question)}<svg class="faq-toggle" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></summary><div class="service-answer"><p>${escape(question.answer)}</p></div></details>`;
     }).join('\n'));
   }
   const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === (page.parent || page.id) ? ' aria-current="page"' : ''}><span>${item.label}</span></a>`).join('\n');

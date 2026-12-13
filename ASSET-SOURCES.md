@@ -45,6 +45,8 @@ The single-row testimonial cards retain their original quotes and source posts. 
 - `assets/testimonials/lens-guide.webp`: the original Open Graph cover from [the Lens article linked in the quoted post](https://eda.hashnode.dev/web3-social-and-building-withlens-protocol).
 - `assets/testimonials/avatar-*.webp`: the six X authors' public profile images returned alongside those original posts by X's public syndication endpoint. Narb's non-X transcript testimonial retains its initial avatar. Jon's quoted post links to an article but has no attached photo; it uses a text link preview rather than an invented image.
 
+The three featured testimonials on the homepage link separately to the endorsement, the post it quotes, and the project. The Hyperlane card shows the title of the article shared in [Eda’s October post](https://x.com/edatweets_/status/1848061124408983829). The other two cards use excerpts of Eda’s posts, as preserved in [The Protocol Press](https://paragraph.com/@developerjoy/the-protocol-press-1-gm-edition) and [Alpha Please](https://www.alphaplease.com/p/lens-protocol-web3-social-media).
+
 ## Local preview
 
 Gallery cards use WebP derivatives in `assets/thumbnails/`, generated from the original assets above with `scripts/optimize_images.py` (480/960/1440px maximum widths, quality 85). These preserve the original artwork and aspect ratios; the existing CSS controls the displayed crop. Source assets and full-size photo links remain intact. The November 2026 update includes the latest ChatGPT explainer cover.

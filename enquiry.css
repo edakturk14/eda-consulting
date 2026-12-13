@@ -1,4 +1,4 @@
-.enquiry-form { width:100%; margin-top:var(--space-24); }
+.enquiry-form { width:100%; margin:0; }
 .enquiry-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-24); }
 .enquiry-field { display:flex; flex-direction:column; gap:var(--space-8); min-width:0; }
 .enquiry-field-wide { grid-column:1/-1; }
