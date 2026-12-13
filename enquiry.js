@@ -57,6 +57,11 @@
         form.reset();
         document.querySelectorAll('[data-enquiry-prompt]').forEach(prompt => {prompt.hidden = true;});
         document.querySelectorAll('[data-enquiry-region]').forEach(region => region.setAttribute('aria-labelledby', 'enquiry-success-title'));
+        if (typeof result.confirmation === 'boolean') {
+          success.querySelector('p').textContent = result.confirmation
+            ? 'We sent you a confirmation email. You can reply to it with any extra details.'
+            : 'Your enquiry went through, but we couldn’t send a confirmation email. No need to submit again.';
+        }
         success.hidden = false;
         success.focus();
       } catch (failure) {

@@ -11,7 +11,8 @@ function setup({pending = false, respond} = {}) {
   const requests = [];
   const button = {disabled:true,textContent:'Send a message'};
   const error = {hidden:true,focus() {this.focused = true;}};
-  const success = {hidden:true,focus() {this.focused = true;}};
+  const note = {textContent:'We’ll be in touch.'};
+  const success = {hidden:true,focus() {this.focused = true;}, querySelector:selector => selector === 'p' ? note : null};
   const prompts = Array.from({length:3}, () => ({hidden:false}));
   const regions = ['enquiry-title','contact-title'].map(label => ({'aria-labelledby':label, setAttribute(name,value) {this[name] = value;}}));
   const fields = {name:'Test', email:'test@example.com', company:'Example', service:'Technical Content & Education', timeline:'', message:'A test', website:''};
@@ -65,6 +66,19 @@ test('submits successfully without AbortSignal.any or AbortSignal.timeout', asyn
   assert.ok(s.prompts.every(prompt => prompt.hidden));
   assert.ok(s.regions.every(region => region['aria-labelledby'] === 'enquiry-success-title'));
   assert.equal(s.timers.size,0);
+});
+
+test('the success message distinguishes confirmation from a studio-only send', async () => {
+  for (const confirmation of [true, false]) {
+    const s = setup({respond:() => ({ok:true, json:async () => ({ok:true, confirmation})})});
+    await s.submit();
+    assert.equal(s.form.hidden,true);
+    assert.equal(s.success.hidden,false);
+    assert.equal(s.error.hidden,true);
+    assert.equal(s.requests.length,1);
+    const copy = s.success.querySelector('p').textContent;
+    assert.match(copy, confirmation ? /sent you a confirmation email/i : /couldn’t send a confirmation email.*no need to submit again/i);
+  }
 });
 
 test('visitors can send an enquiry without selecting a service or timeline', async () => {
