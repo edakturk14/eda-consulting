@@ -64,7 +64,7 @@ for route, page in pages.items():
     assert page.current == ([active] if active in NAV_ROUTES else []), f'Incorrect active navigation: {route}'
     assert page.canonical == site_origin + route
     assert page.navigation == NAV_ROUTES, f'Incorrect navigation: {route}'
-    assert {link for link in page.links if link.startswith('mailto:')} == {'mailto:eda@pushtoprod.studio'}, f'Incorrect email: {route}'
+    assert {link for link in page.links if link.startswith('mailto:')} == {'mailto:hello@pushtoprod.studio'}, f'Incorrect email: {route}'
     assert '{{' not in page.file.read_text(), f'Unrendered template: {route}'
     for link in page.links:
         url = urlsplit(link)

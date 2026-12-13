@@ -4,6 +4,7 @@ import http from 'node:http';
 import https from 'node:https';
 import {isIP} from 'node:net';
 import zlib from 'node:zlib';
+import {origin as studioOrigin} from '../content/site.mjs';
 
 const bodyLimit = 8192;
 const maxResponseBytes = 1024 * 1024 * 1.5; // 1.5 MB cap per fetched document
@@ -12,7 +13,7 @@ const windowMs = 15 * 60 * 1000;
 const maxChecksPerWindow = 20;
 const defaultTimeoutMs = 8000;
 const probeTimeoutMs = 4500;
-const userAgent = 'PushToProdDocsCheck/1.0 (+https://www.edaakturk.com/work/docs-readiness/)';
+const userAgent = `PushToProdDocsCheck/1.0 (+${studioOrigin}/work/docs-readiness/)`;
 
 const aiCrawlers = ['GPTBot', 'ClaudeBot', 'Anthropic-ai', 'OAI-SearchBot', 'PerplexityBot', 'CCBot'];
 
