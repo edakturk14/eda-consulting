@@ -7,7 +7,7 @@ const source = readFileSync(require.resolve('../work-with-me.js'), 'utf8');
 test('services use the supplied introduction and exactly four cards with exact summaries and deliverables', () => {
   const html = readFileSync(require.resolve('../work-with-us/index.html'), 'utf8');
   assert.ok(html.includes('<p class="services-intro">We work directly with your engineers, explore your product, and get familiar with your codebase and documentation. That gives us the context to explain what you’ve built accurately and identify where your users need help.</p>'));
-  const services = [...html.matchAll(/<article class="service-card" id="([^"]+)">\s*<h3>(.*?)<\/h3>\s*<p class="service-summary">(.*?)<\/p>\s*<ul role="list">([\s\S]*?)<\/ul>\s*<\/article>/g)]
+  const services = [...html.matchAll(/<article class="service-card" id="([^"]+)">\s*<svg class="service-drawing"[^>]*>[\s\S]*?<\/svg>\s*<h3>(.*?)<\/h3>\s*<p class="service-summary">(.*?)<\/p>\s*<ul role="list">([\s\S]*?)<\/ul>\s*<\/article>/g)]
     .map(([, id, title, summary, list]) => [id, title.replaceAll('&amp;', '&'), summary.replaceAll('&#39;', "'"), [...list.matchAll(/<li>(.*?)<\/li>/g)].map(([, text]) => text.replace(/<[^>]*>/g, ''))]);
   assert.deepEqual(services, [
     ['product-communications', 'Product Communications', 'We help you introduce new products and features, explain why they matter, and reach the right audience.', ['Launch messaging and announcements', 'Feature explainers', 'Product demos']],

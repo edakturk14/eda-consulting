@@ -158,8 +158,8 @@ const navigationPages = [
 for (const page of pages) {
   let content = ['home', 'work-with-me', 'release-brief', 'docs-readiness'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
   if (page.id === 'home') {
-    const offers = services.map(({id, homeLabel}) =>
-      `        <a href="/work-with-us/#${escape(id)}">${serviceIcon(id)}<span>${escape(homeLabel)}${linkArrow}</span></a>`
+    const offers = services.map(({id, homeLabel, homeSummary}) =>
+      `        <a href="/work-with-us/#${escape(id)}">${serviceIcon(id)}<h3>${escape(homeLabel)}</h3><p>${escape(homeSummary)}</p></a>`
     ).join('\n');
     content = content.replace('{{homeServices}}', offers)
       .replace('{{homeProjects}}', homeProjects())
@@ -167,7 +167,7 @@ for (const page of pages) {
   }
   if (page.id === 'work-with-me') {
     content = content.replace('{{serviceOptions}}', services.map(service => `<option value="${escape(service.name)}">${escape(service.name)}</option>`).join(''));
-    content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card" id="${escape(service.id)}"><h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p><ul role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
+    content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card" id="${escape(service.id)}">${serviceIcon(service.id)}<h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p><ul role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
     content = content.replace('{{serviceQuestions}}', questions.map(question => {
       let answer = escape(question.answer);
       if (question.contact) {

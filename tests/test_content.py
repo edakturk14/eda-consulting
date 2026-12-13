@@ -117,18 +117,33 @@ class ContentTests(unittest.TestCase):
 
     def test_home_links_to_matching_services(self):
         offers = self.home.by_id("how-we-can-help")
-        links = [e for e in self.home.elements if e.tag == "a" and e.inside(offers)]
+        heading = self.home.by_id("help-title")
+        self.assertTrue(heading.inside(offers) and heading.has_class("home-section-title"))
+        self.assertEqual(heading.text.strip(), "How we can help")
+        view_all, *links = [e for e in self.home.elements if e.tag == "a" and e.inside(offers)]
+        self.assertEqual(view_all.attributes["href"], "/work-with-us/#services-title")
+        self.assertEqual(view_all.text.strip(), "View all services ↗")
         cards = [e for e in self.services.elements if e.has_class("service-card")]
         self.assertEqual(len(cards), 4)
         self.assertEqual([e.attributes["href"] for e in links], ["/work-with-us/#" + c.attributes["id"] for c in cards])
-        self.assertEqual([e.text.strip() for e in links], [
-            "Product messaging", "Technical content", "Developer experience", "Community growth",
+        self.assertEqual([e.text.strip() for e in self.home.elements if e.tag == "h3" and e.inside(offers)], [
+            "Product messaging", "Content and education", "Developer experience", "Community growth",
         ])
-        self.assertFalse(any(e.tag == "p" and e.inside(offers) for e in self.home.elements))
-        for link in links:
-            icons = [e for e in self.home.elements if e.tag == "svg" and e.inside(link)]
-            self.assertTrue(icons)
-            self.assertTrue(all(icon.attributes.get("aria-hidden") == "true" for icon in icons))
+        self.assertEqual([e.text.strip() for e in self.home.elements if e.tag == "p" and e.inside(offers)], [
+            "Launch copy and demos", "Articles, tutorials, and videos", "Docs and code examples", "Meetups and hackathons",
+        ])
+
+        def icon_path(page, container):
+            icon, = [e for e in page.elements if e.tag == "svg" and e.parent is container]
+            self.assertTrue(icon.has_class("service-drawing"))
+            self.assertEqual(icon.attributes.get("aria-hidden"), "true")
+            self.assertEqual(icon.attributes.get("focusable"), "false")
+            path, = [e for e in page.elements if e.tag == "path" and e.inside(icon)]
+            return path.attributes["d"]
+
+        paths = [icon_path(self.home, link) for link in links]
+        self.assertEqual(len(set(paths)), 4)
+        self.assertEqual(paths, [icon_path(self.services, card) for card in cards])
 
     def test_home_testimonials_link_to_original_quotes(self):
         quotes = [e for e in self.home.elements if e.has_class("testimonial-card")]
