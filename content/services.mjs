@@ -33,6 +33,7 @@ export const questions = [
   {question:'What kind of content do you create?', answer:'We write articles, tutorials, and newsletters. We also make demo videos and slide decks for product launches, talks, and internal training.'},
   {question:'Can you help us plan meetups and hackathons?', answer:'Yes. We help you choose which events to join or host, plan demos and workshops, and design hackathon challenges and bounties. We also help you follow up with developers and track what they build.'},
   {question:'What does a typical engagement look like?', answer:'You can hire us for a single project, like a launch or a docs review, or work with us each month. We start with a short call and send you a proposal with the scope and timeline.'},
+  {question:'Who will I be working with?', answer:'You’ll work directly with our founder, Eda Akturk. Depending on the project, we also bring in trusted collaborators with relevant expertise.'},
   {question:'What do you need from us to start?', answer:'We usually need access to your product and docs, plus someone on your team we can go to with questions.'},
   {question:'Can you work with our existing team?', answer:'Yes. We work directly with engineering, product, and marketing teams.'},
   {question:'How do we get started?', answer:'Fill out the form below or email us.', contact:true},

@@ -173,8 +173,8 @@ main { flex: 1; padding: var(--space-24) 0 0; outline: 0; }
 .services-contact { margin-top:var(--space-24); padding-top:0; }
 .external-link, .project-jump { border:0; text-decoration:none; text-underline-offset:4px; }
 .external-link:not(.button-primary):focus-visible { text-decoration:underline; }
-@media(max-width:356px) {
-  .home-links .button-primary { width:100%; }
+@media(max-width:384px) {
+  .home-links .button-primary { flex-grow:1; }
 }
 
 /* Full Work and Writing pages remain ordinary grids, separate from the

@@ -10,7 +10,7 @@ test('the homepage hero publishes the approved intro, headline and description',
   assert.ok(html.includes('<p>We work with founders and their teams on product communications, technical content, developer experience, and community growth.</p>'));
   assert.equal(html.split('href="/work-with-us/">Work with us').length - 1, 2);
   assert.ok(html.includes('href="/work-with-us/#services-title">View all services'));
-  assert.ok(html.includes('href="#selected-work">Explore our work'));
+  assert.ok(html.includes('href="#selected-work">Explore selected work'));
 });
 
 test('About keeps the full founder introduction and logo heading, without links', () => {
