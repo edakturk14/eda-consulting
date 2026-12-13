@@ -55,4 +55,6 @@ Configure both server-only variables in each environment that sends mail.
 
 Deploy again after changing Vercel environment variables. Without both settings, the form directs visitors to the email link. The automated tests use a mock Resend client and send no email.
 
-The UI shows success only after provider acceptance. Honeypot validation, bounded requests, idempotency and a best-effort limit of five valid attempts per client IP per 15 minutes protect the endpoint. The rate limit is per warm function instance, not a distributed quota. No Cloudflare or Turnstile setup is required.
+After Resend accepts the studio notification, the form sends a separate plain-text confirmation to the visitor. Replies to the confirmation go to the studio. Visitor confirmations contain no submitted text or links. Each email has its own idempotency key. If confirmation fails, the page still acknowledges the enquiry so the visitor knows they don’t need to submit it again.
+
+Each warm function instance allows five attempts per IP and three distinct confirmations per recipient in 15 minutes. The recipient limit and the checks for the studio and sender addresses skip only the confirmation. Provider acceptance does not guarantee inbox placement. For delivery issues, check the individual message events in Resend and the contact endpoint in Vercel. Failure logs omit form data and credentials.
