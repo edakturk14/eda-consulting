@@ -60,7 +60,7 @@
   --motion-image:360ms;
   --image-rest:saturate(.93) brightness(.94);
   --motion-ease:cubic-bezier(.22,1,.36,1);
-  --page-title-size:32px;
+  --page-title-size:clamp(34px,4vw,42px);
   --section-title-size:24px;
   --paper-rgb:243,244,248;
   --primary:var(--accent);
@@ -194,15 +194,18 @@ main {
 .card-links:not(:empty) { margin-top: 10px; }
 .card-links .external-link { font-size:var(--text-interface); font-weight:var(--weight-regular); }
 
-/* A common page scale leaves About's larger personal introduction distinct. */
-.writing-heading h1, .work-heading h1, .work-with-me h1, .experience-intro h1 { font-size:var(--page-title-size); font-weight:var(--weight-regular); line-height:1.25; letter-spacing:-1px; color:var(--ink); }
-.writing-heading h1, .work-heading h1, .work-with-me .services-header h1, .experience-intro h1 { font-family:var(--font-display); font-size:clamp(34px,4vw,42px); font-style:normal; line-height:1.2; letter-spacing:-.02em; font-optical-sizing:auto; font-synthesis:none; }
+/* Match the homepage's DM Sans while keeping its larger headline distinct. */
+.writing-heading h1, .work-heading h1, .work-with-me h1, .experience-intro h1 { font:var(--weight-regular) var(--page-title-size)/1.2 var(--font-body); letter-spacing:-.035em; color:var(--ink); }
 :root :is(.external-link:not(.home-primary), .writing-platforms a, .writing-row-title, .experience-link) { color:var(--accent); }
-/* Writing-only additions keep the compact cards, imagery and typography. */
+/* Reserve Newsreader for article titles, including the homepage reading list. */
+.writing-page .card-caption :is(h2,h3), .writing-page .writing-row-title, .home-writing-title {
+  font:var(--weight-regular) 21px/1.3 var(--font-display);
+  text-wrap:pretty;
+}
 .writing-heading { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:var(--space-24); min-height:72px; margin-bottom:var(--space-24); }
 .writing-heading h1 { margin:0; }
 .writing-platforms { display:flex; align-items:center; min-height:68px; margin:0 0 var(--space-32); padding:var(--space-12) 0; color:var(--muted); font-size:var(--text-body); line-height:1.8; }
-.writing-platforms p { margin:0; }
+.writing-platforms p { margin:0; text-wrap:balance; }
 .writing-platforms a { text-decoration:underline; text-underline-offset:3px; }
 .writing-page .writing-subscribe { --button-background:var(--subscribe-background); --button-text:var(--subscribe-text); --button-hover:var(--subscribe-hover); white-space:nowrap; }
 .writing-signup p { margin:var(--space-8) 0 0; color:var(--muted); font-size:var(--text-meta); }
@@ -228,7 +231,7 @@ main {
 .writing-page .writing-carousel .card-visual img { width:100%; height:100%; object-fit:cover; }
 /* Continue this diagram's white paper to the frame edges without cropping text. */
 .writing-page #card-jev .card-visual { background:var(--image-paper); }
-.writing-page .card-caption :is(h2,h3) { min-height:2.8em; font-size:var(--text-card); font-weight:var(--weight-medium); line-height:var(--leading-heading); }
+.writing-page .card-caption :is(h2,h3) { min-height:2.6em; }
 .writing-page .card-description { font-size:var(--text-meta); }
 .writing-page .card-meta { font-size:var(--text-meta); }
 .writing-page .card-links:not(:empty) { margin-top:auto; padding-top:var(--space-12); }
@@ -240,7 +243,7 @@ main {
 .writing-page .writing-archive { width:100%; max-width:var(--page-width); margin-top:var(--space-64); }
 .writing-rows { padding:0; margin:0; list-style:none; }
 .writing-page .writing-row { padding:var(--space-24) 0; border-bottom:var(--border-subtle); overflow-wrap:anywhere; scroll-margin-top:100px; }
-.writing-page .writing-row-title { font-size:var(--text-card); font-weight:var(--weight-medium); line-height:1.5; text-underline-offset:4px; }
+.writing-page .writing-row-title { text-underline-offset:4px; }
 .writing-row-title:hover, .writing-row-title:focus-visible { text-decoration:underline; }
 .writing-page .writing-row-meta { margin:6px 0 0; column-gap:var(--space-24); color:var(--muted); font-size:var(--text-meta); line-height:1.6; }
 .writing-page .writing-row-details { display:inline-flex; align-items:baseline; flex-wrap:wrap; gap:var(--space-4) 7px; }
@@ -262,12 +265,12 @@ main {
   .writing-heading { flex-direction:row; gap:var(--space-20); margin-bottom:var(--space-16); }
   .writing-signup p { display:none; }
   .writing-platforms { min-height:96px; margin-bottom:var(--space-28); }
-  :root { --page-title-size:28px; --section-title-size:22px; --page-gutter:var(--space-24); --page-top:38px; --footer-gap:var(--space-80); }
+  :root { --section-title-size:22px; --page-gutter:var(--space-24); --page-top:38px; --footer-gap:var(--space-80); }
   .writing-page .writing-row-meta { column-gap:7px; }
   .writing-page .writing-row-date { margin-left:0; }
   .writing-date-divider { display:inline; }
   #portfolio.writing-page .gallery.writing-carousel { gap:18px; align-items:flex-start; }
-  .writing-carousel > .card { flex-basis:calc(100% - 32px); }
+  .writing-carousel > .card { flex-basis:100%; scroll-snap-stop:always; }
   .writing-page .card-inner { height:auto; }
   .writing-page .card-caption :is(h2,h3) { min-height:0; }
   .writing-page .card-links:not(:empty) { margin-top:var(--space-12); padding-top:0; }
@@ -561,7 +564,6 @@ html { scrollbar-gutter:stable; }
 /* Content is visible by default. Intersection only starts a finite entrance,
    never unlocks content: skipped/stalled observations cannot hide a section. */
 @media(prefers-reduced-motion:no-preference) {
-  html { scroll-behavior:smooth; }
   .motion-ready .reveal.is-revealed:not(.reveal-instant) { animation:content-reveal 300ms var(--motion-ease) var(--reveal-delay,0ms) backwards; }
   .motion-ready .home-intro > h1.reveal.is-revealed { animation-duration:380ms; }
   @keyframes content-reveal {
