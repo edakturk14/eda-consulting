@@ -3,16 +3,24 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const escape = s => s.replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-test('the homepage opens with the plain headline and one Work with us action', () => {
+test('the homepage pairs the original headline and actions with a complete sourced testimonial', () => {
   const html = readFileSync('index.html','utf8');
   const [, hero] = html.match(/<section class="home-intro"[^>]*>([\s\S]*?)<\/section>/);
   assert.ok(hero.includes('<h1 id="home-title">We help technical companies explain <span class="together">their products,</span> <span class="reach">reach developers,</span> and grow.</h1>'));
-  assert.doesNotMatch(hero, /<p\b|class="eyebrow"/);
-  assert.equal((hero.match(/<(?:a|button)\b/g) || []).length, 1);
+  assert.doesNotMatch(hero.split('<figure')[0], /<p\b|class="eyebrow"/);
+  assert.equal((hero.match(/<(?:a|button)\b/g) || []).length, 4);
   assert.match(hero, /<a [^>]*href="\/work-with-us\/"[^>]*>Work with us/);
+  assert.match(hero, /<a [^>]*href="\/work\/"[^>]*>View all work<\/a>/);
   assert.equal(html.split('href="/work-with-us/">Work with us').length - 1, 2);
   assert.match(html, /id="home-intro"[\s\S]*id="how-we-can-help"[\s\S]*id="selected-work"/);
   assert.ok(html.includes('href="/work/">View all work'));
+  const [, proof] = hero.match(/<figure class="hero-proof">([\s\S]*?)<\/figure>/);
+  const quote = '“If you’ve heard of @hyperlane and haven’t yet given it a try, this guide is an excellent place to start!”';
+  assert.match(proof, /<a class="hero-proof-link" href="#quote-title"[^>]*>/);
+  assert.ok(proof.replace(/<[^>]+>/g, '').includes(quote));
+  assert.match(html, /<h2[^>]*id="quote-title"/);
+  assert.match(proof, /href="https:\/\/x\.com\/thePalenimbus\/status\/1848068464797454423"[^>]*>Jon Kol<\/a>/);
+  assert.equal(html.split(quote).length - 1, 2, 'keep the original testimonial below the hero');
 });
 
 test('About keeps the full founder introduction and logo heading, without links', () => {
