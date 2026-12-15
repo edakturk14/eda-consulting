@@ -3,13 +3,14 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const escape = s => s.replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-test('the homepage opens with the plain headline and one Work with us action', () => {
+test('the homepage opens with the plain headline and both contact and work actions', () => {
   const html = readFileSync('index.html','utf8');
   const [, hero] = html.match(/<section class="home-intro"[^>]*>([\s\S]*?)<\/section>/);
   assert.ok(hero.includes('<h1 id="home-title">We help technical companies explain <span class="together">their products,</span> <span class="reach">reach developers,</span> and grow.</h1>'));
   assert.doesNotMatch(hero, /<p\b|class="eyebrow"/);
-  assert.equal((hero.match(/<(?:a|button)\b/g) || []).length, 1);
+  assert.equal((hero.match(/<(?:a|button)\b/g) || []).length, 2);
   assert.match(hero, /<a [^>]*href="\/work-with-us\/"[^>]*>Work with us/);
+  assert.match(hero, /<a [^>]*href="\/work\/"[^>]*>View all work<\/a>/);
   assert.equal(html.split('href="/work-with-us/">Work with us').length - 1, 2);
   assert.match(html, /id="home-intro"[\s\S]*id="how-we-can-help"[\s\S]*id="selected-work"/);
   assert.ok(html.includes('href="/work/">View all work'));
