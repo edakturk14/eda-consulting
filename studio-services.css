@@ -1,6 +1,6 @@
 /* Services use the shared studio typography, with the original page content. */
 .work-with-me {
-  padding-top: 40px;
+  padding-top: 0;
   padding-bottom: 32px;
 }
 
@@ -372,7 +372,6 @@
 }
 
 @media (max-width: 760px) {
-  .work-with-me { padding-top: 24px; }
   .work-with-me .services-header .services-intro { width: 100%; }
   .work-with-me > section { margin-top: 72px; }
   .work-with-me .service-card { grid-template-columns: 1fr; gap: 24px; padding: 32px 0; }

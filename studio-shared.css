@@ -105,6 +105,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 #portfolio .card-meta { font-size:14px; }
 #portfolio .card img { filter:none; }
 .writing-page .writing-row-title { font:500 18px/1.4 var(--font-body); letter-spacing:-.015em; }
+.writing-page .writing-heading { flex-direction:column; flex-wrap:nowrap; align-items:flex-start; gap:28px; min-height:0; margin-bottom:24px; }
+.writing-page .writing-platforms { min-height:0; padding:0; }
 .writing-page .writing-row-meta { font-size:14px; }
 .writing-page .writing-signup p { font-size:14px; }
 .writing-page .writing-row-title, .writing-page .writing-card-title { color:var(--ink); }

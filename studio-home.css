@@ -2,7 +2,7 @@
 .studio-home { padding-bottom: 0; }
 .studio-home :is(h1,h2,h3,p,figure,blockquote) { margin: 0; }
 .studio-home :is(h1,h2,h3) { font-family: var(--font-body); font-style: normal; text-wrap: balance; }
-.studio-home h1 { font-size: clamp(2.25rem,3.65vw,3rem); font-weight: 700; line-height: 1.14; letter-spacing: -.025em; }
+.studio-home h1 { font-size: clamp(2rem,3.2vw,2.625rem); font-weight: 700; line-height: 1.14; letter-spacing: -.025em; }
 .studio-home h2 { font-size: clamp(1.75rem,2.7vw,2.25rem); font-weight: 500; line-height: 1.15; letter-spacing: -.025em; }
 .studio-home h3 { font-size: 1.25rem; font-weight: 500; line-height: 1.3; letter-spacing: -.015em; }
 .studio-home p { text-wrap: pretty; }
@@ -15,10 +15,10 @@
 .studio-home .button:hover { box-shadow: 0 5px 16px #0002; background: var(--accent); }
 .studio-home .actions { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin-top: 32px; }
 
-.studio-home .hero { padding-top: 72px; padding-bottom: 48px; display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: clamp(40px,6vw,80px); }
+.studio-home .hero { padding-top: 88px; padding-bottom: 48px; display: grid; grid-template-columns: 1.25fr 1fr; align-items: start; gap: clamp(40px,6vw,80px); }
 .studio-home .hero-copy { min-width: 0; max-width: 600px; }
 .studio-home .hero-copy h1 { max-width: 600px; }
-.studio-home .hero-copy>p { margin-top: 28px; color: var(--muted); max-width: 450px; font-size: 1.125rem; line-height: 1.65; }
+.studio-home .hero-copy>p { margin-top: 20px; color: var(--muted); max-width: 450px; font-size: 1.125rem; line-height: 1.65; }
 .studio-home .hero-work { min-width: 0; width: 100%; max-width: 410px; justify-self: end; }
 .studio-home .hero-image { aspect-ratio: 1.42; overflow: hidden; border-radius: var(--radius); }
 .studio-home .hero-image img { width: 100%; height: 100%; object-fit: cover; object-position: center 52%; filter: none; }
@@ -61,14 +61,13 @@
 .studio-home .quotes-layout { display: grid; grid-template-columns: .7fr 1.3fr; gap: clamp(40px,8vw,112px); }
 .studio-home .quote-intro h2 { max-width: 260px; }
 .studio-home .quote-intro .text-link { margin-top: 20px; }
-.studio-home .quotes { display: grid; gap: 36px; }
-.studio-home .quote { padding-bottom: 32px; border-bottom: 1px solid var(--line); }
-.studio-home .quote:last-child { border: 0; padding-bottom: 0; }
+.studio-home .quotes { display: grid; gap: 24px; }
+.studio-home .quote { padding: 28px; border-radius: var(--radius); background: var(--surface); }
 .studio-home .quote blockquote { font-size: 1.1875rem; line-height: 1.65; max-width: 620px; }
 .studio-home .quote figcaption { margin-top: 20px; display: flex; align-items: center; gap: 12px; }
 .studio-home .quote figcaption img { width: 36px; height: 36px; border-radius: 50%; }
 .studio-home .quote figcaption .testimonial-source { font-size: .9375rem; font-weight: 500; color: var(--ink); }
-.studio-home .quoted-post { margin-top: 18px; padding: 0; border: 0; background: transparent; border-radius: 0; font-size: .875rem; color: var(--muted); line-height: 1.5; }
+.studio-home .quoted-post { margin-top: 24px; padding: 20px 0 0; border: 0; border-top: 1px solid var(--line); background: transparent; border-radius: 0; font-size: .875rem; color: var(--muted); line-height: 1.5; }
 .studio-home .quoted-tweet { display: block; padding: 0; }
 .studio-home .quoted-byline { display: flex; gap: 12px; align-items: center; font-size: .8125rem; margin-bottom: 6px; }
 .studio-home .quoted-byline time { margin-left: auto; }
@@ -118,8 +117,8 @@
 }
 @media(max-width:760px) {
   .studio-home .hero { padding-top: 44px; padding-bottom: 44px; grid-template-columns: 1fr; gap: 40px; }
-  .studio-home .hero-copy h1 { font-size: clamp(2.125rem,6.7vw,2.75rem); }
-  .studio-home .hero-copy>p { margin-top: 24px; max-width: 460px; }
+  .studio-home .hero-copy h1 { font-size: clamp(2rem,6vw,2.375rem); }
+  .studio-home .hero-copy>p { margin-top: 20px; max-width: 460px; }
   .studio-home .actions { margin-top: 28px; gap: 24px; }
   .studio-home .hero-work { max-width: 340px; justify-self: start; }
   .studio-home .hero-image { aspect-ratio: 1.6; }
@@ -133,7 +132,7 @@
   .studio-home .services-intro .text-link { margin-top: 12px; }
   .studio-home .quote-intro h2 { max-width: none; }
   .studio-home .quote-intro .text-link { margin-top: 12px; }
-  .studio-home .quotes { gap: 28px; }
+  .studio-home .quotes { gap: 24px; }
   .studio-home .about-grid { gap: 32px; }
   .studio-home .portrait { max-width: 340px; justify-self: start; }
   .studio-home .history-logos { flex-wrap: wrap; justify-content: flex-start; gap: 24px 28px; }
@@ -150,6 +149,7 @@
   .studio-home .section-head>.text-link { font-size: .875rem; }
   .studio-home .hero-work { max-width: 300px; }
   .studio-home .hero-image { aspect-ratio: 1.42; }
+  .studio-home .quote { padding: 24px; }
   .studio-home .quote blockquote { font-size: 1.0625rem; }
   .studio-home .service summary { font-size: 1.125rem; }
   .studio-home .actions { gap: 20px; }
