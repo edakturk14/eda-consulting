@@ -83,8 +83,9 @@ class ContentTests(unittest.TestCase):
         cls.docs = Page((ROOT / "work/docs-readiness/index.html").read_text())
         brief = Page((ROOT / "work/release-brief/index.html").read_text())
         cls.all_pages = [cls.home, cls.services, cls.docs, brief, *cls.pages.values()]
-        data = subprocess.check_output(["node", "--input-type=module", "-e", "import {items} from './content/gallery.mjs'; console.log(JSON.stringify(items))"], cwd=ROOT, text=True)
-        cls.items = json.loads(data)
+        data = subprocess.check_output(["node", "--input-type=module", "-e", "import {items} from './content/gallery.mjs'; import {services} from './content/services.mjs'; console.log(JSON.stringify({items, services}))"], cwd=ROOT, text=True)
+        cls.items = json.loads(data)["items"]
+        cls.offers = json.loads(data)["services"]
 
     def test_balanced_markup_and_unique_ids(self):
         for page in self.all_pages:
@@ -115,38 +116,33 @@ class ContentTests(unittest.TestCase):
         self.assertTrue(all(e.tag == "img" and e.inside(teams) for e in logos))
         self.assertEqual([e.attributes["alt"] for e in logos], ["Hyperlane", "BuidlGuidl", "Ethereum Foundation", "World Bank Group", "Cisco"])
 
-    def test_home_links_to_matching_services(self):
+    def test_home_disclosures_match_services_content_and_order(self):
         offers = self.home.by_id("how-we-can-help")
         heading = self.home.by_id("help-title")
-        self.assertTrue(heading.inside(offers) and heading.has_class("home-section-title"))
-        self.assertEqual(heading.text.strip(), "How we can help")
-        view_all, *links = [e for e in self.home.elements if e.tag == "a" and e.inside(offers)]
-        self.assertEqual(view_all.attributes["href"], "/work-with-us/#services-title")
-        self.assertEqual(view_all.text.strip(), "View all services ↗")
+        self.assertTrue(heading.inside(offers))
+        self.assertEqual(heading.text.strip(), "Where we can help.")
+        view_all, = [e for e in self.home.elements if e.tag == "a" and e.inside(offers)]
+        self.assertEqual(view_all.attributes["href"], "/work-with-us/")
+        self.assertEqual(view_all.text.strip(), "View all services")
         cards = [e for e in self.services.elements if e.has_class("service-card")]
-        self.assertEqual(len(cards), 4)
-        self.assertEqual([e.attributes["href"] for e in links], ["/work-with-us/#" + c.attributes["id"] for c in cards])
-        self.assertEqual([e.text.strip() for e in self.home.elements if e.tag == "h3" and e.inside(offers)], [
-            "Product messaging", "Content and education", "Developer experience", "Community growth",
-        ])
-        self.assertEqual([e.text.strip() for e in self.home.elements if e.tag == "p" and e.inside(offers)], [
-            "Launch copy and demos", "Articles, tutorials, and videos", "Docs and code examples", "Meetups and hackathons",
-        ])
-
-        def icon_path(page, container):
-            icon, = [e for e in page.elements if e.tag == "svg" and e.parent is container]
-            self.assertTrue(icon.has_class("service-drawing"))
-            self.assertEqual(icon.attributes.get("aria-hidden"), "true")
-            self.assertEqual(icon.attributes.get("focusable"), "false")
-            path, = [e for e in page.elements if e.tag == "path" and e.inside(icon)]
-            return path.attributes["d"]
-
-        paths = [icon_path(self.home, link) for link in links]
-        self.assertEqual(len(set(paths)), 4)
-        self.assertEqual(paths, [icon_path(self.services, card) for card in cards])
+        disclosures = [e for e in self.home.elements if e.tag == "details" and e.inside(offers)]
+        self.assertEqual([e.attributes["id"] for e in cards], [s["id"] for s in self.offers])
+        self.assertEqual([s["id"] for s in self.offers], ["technical-content", "product-communications", "developer-experience", "community-growth"])
+        self.assertEqual(len(disclosures), 4)
+        for index, (service, disclosure) in enumerate(zip(self.offers, disclosures)):
+            summary, = [e for e in self.home.elements if e.tag == "summary" and e.parent is disclosure]
+            self.assertEqual(summary.text.strip(), service["homeLabel"])
+            self.assertEqual("open" in disclosure.attributes, index == 0)
+            paragraphs = [e.text for e in self.home.elements if e.tag == "p" and e.inside(disclosure)]
+            self.assertEqual(paragraphs, [service["description"]])
+            examples = [e.text for e in self.home.elements if e.tag == "li" and e.inside(disclosure)]
+            self.assertEqual(examples, service["examples"])
+            markers = [e for e in self.home.elements if e.has_class("plus") and e.inside(summary)]
+            self.assertEqual(len(markers), 1)
+            self.assertEqual(markers[0].attributes.get("aria-hidden"), "true")
 
     def test_home_testimonials_link_to_original_quotes(self):
-        quotes = [e for e in self.home.elements if e.has_class("testimonial-card")]
+        quotes = [e for e in self.home.elements if e.has_class("quote")]
         self.assertEqual(len(quotes), 3)
         originals = {e.attributes["href"]: e.parent.parent for e in self.services.elements if e.has_class("testimonial-source")}
         sources = [e.attributes["href"] for e in self.home.elements if e.has_class("testimonial-source")]
@@ -177,10 +173,10 @@ class ContentTests(unittest.TestCase):
             self.assertEqual(source.text.strip(), author.text.strip())
 
     def test_selected_writing_links_to_distinct_archive_posts(self):
-        self.assertEqual(self.home.by_id("home-writing-title").text.strip(), "Selected writing")
-        selected = [e.attributes["href"] for e in self.home.elements if e.has_class("home-writing-title")]
+        self.assertEqual(self.home.by_id("home-writing-title").text.strip(), "Read our blog")
+        selected = [e.attributes["href"] for e in self.home.elements if e.tag == "a" and e.parent.has_class("home-writing-row")]
         archive = {e.attributes["href"] for e in self.pages["writing"].elements if e.has_class("writing-row-title")}
-        work = {e.attributes["href"] for e in self.home.elements if e.has_class("home-project-main")}
+        work = {e.attributes["href"] for e in self.home.elements if e.has_class("project-image")}
         self.assertEqual(len(selected), 4)
         self.assertEqual(len(set(selected)), 4)
         self.assertTrue(set(selected) <= archive)

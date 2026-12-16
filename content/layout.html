@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#171618" />
+  <meta name="theme-color" content="#201a1d" />
   <title>{{title}}</title>
   <meta name="description" content="{{description}}" />
   <meta property="og:title" content="{{title}}" />
@@ -31,6 +31,9 @@
   <link rel="stylesheet" href="/header.css" />
   <link rel="stylesheet" href="/about.css" />
   <link rel="stylesheet" href="/work.css" />
+  <link rel="stylesheet" href="/studio-shared.css" />
+  <link rel="stylesheet" href="/studio-home.css" />
+  <link rel="stylesheet" href="/studio-services.css" />
   <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48 64x64" />
   <link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16" />
   <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32" />
@@ -55,6 +58,14 @@
       </div>
     </div>
     <div class="identity-actions">
+      <div class="theme-controls" role="group" aria-label="Color theme" hidden>
+        <button class="theme-option" type="button" data-set-theme="light" aria-pressed="false" aria-label="Switch to light mode" title="Switch to light mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
+        <button class="theme-option" type="button" data-set-theme="dark" aria-pressed="true" aria-label="Switch to dark mode" title="Switch to dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 13a8.5 8.5 0 0 1-9.5-9.5A8.5 8.5 0 1 0 20.5 13Z"/></svg>
+        </button>
+      </div>
       <button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h14M3 13h14"/></svg></button>
     </div>
     <nav aria-label="Main navigation" class="navigation" id="site-navigation">
@@ -74,14 +85,7 @@
         <a href="https://edatweets.substack.com/" target="_blank" rel="noopener noreferrer" aria-label="Eda’s Substack" title="Substack"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 2h18v2H3V2Zm0 4h18v2H3V6Zm0 4h18v13l-9-5-9 5V10Z"/></svg></a>
         <a href="mailto:{{contactEmail}}" aria-label="Email Push to Prod Studio" title="Email"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none"><rect x="2.5" y="4.5" width="19" height="15" rx="1" stroke="currentColor" stroke-width="1.6"/><path d="m3 6 9 7 9-7" stroke="currentColor" stroke-width="1.6"/></svg></a>
       </nav>
-      <div class="theme-controls" role="group" aria-label="Color theme" hidden>
-        <button class="theme-option" type="button" data-set-theme="light" aria-pressed="false" aria-label="Light mode" title="Light mode">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
-        </button>
-        <button class="theme-option" type="button" data-set-theme="dark" aria-pressed="true" aria-label="Dark mode" title="Dark mode">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 13a8.5 8.5 0 0 1-9.5-9.5A8.5 8.5 0 1 0 20.5 13Z"/></svg>
-        </button>
-      </div>
+
     </footer>
 </body>
 </html>

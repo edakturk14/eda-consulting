@@ -4,8 +4,8 @@
 
 ## Services
 
-- [Product Communications](https://pushtoprod.studio/work-with-us/#product-communications): We help you introduce new products and features, explain why they matter, and reach the right audience.
 - [Technical Content & Education](https://pushtoprod.studio/work-with-us/#technical-content): We turn the knowledge inside your engineering team into articles, tutorials, videos, and workshops that people can learn from.
+- [Product Communications](https://pushtoprod.studio/work-with-us/#product-communications): We help you introduce new products and features, explain why they matter, and reach the right audience.
 - [Developer Experience](https://pushtoprod.studio/work-with-us/#developer-experience): We identify where developers get stuck and improve the documentation, examples, and onboarding experience that take them from signup to their first working integration.
 - [Community & Growth](https://pushtoprod.studio/work-with-us/#community-growth): We help you reach developers, give them reasons to try your product, and build programs that keep them involved.
 
