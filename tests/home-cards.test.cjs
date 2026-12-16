@@ -30,7 +30,8 @@ test('About keeps the full founder introduction and logo heading, without links'
   assert.ok(about.includes('id="about-teams-title">Worked with</h3>'));
   const bio = [...about.matchAll(/<p>([^<]+)<\/p>/g)].map(([, paragraph]) => paragraph.replaceAll('&amp;', '&'));
   assert.deepEqual(bio, [
-    "Hey, I’m Eda! I’m the founder of Push to Prod Studio. I started as a software developer and now help people understand and use technology. I work with founders and teams across content, developer experience, and community to make complicated technology clear and approachable.",
+    "Hey, I’m Eda! I’m the founder of Push to Prod Studio.",
+    "I started as a software developer and now help people understand and use technology. I work with founders and teams across content, developer experience, and community to make complicated technology clear and approachable.",
     "I’ve led developer documentation, taught technical workshops, built education programs, and helped launch products. My work has also expanded into product and partner engineering, working directly with teams building on the technology.",
     "At the World Bank Group’s Technology & Innovation Lab, I worked on AI and blockchain projects. At BuidlGuidl, I co-created a 15-part video guide to building on Ethereum and helped launch BuidlGuidl Batches, where developers build applications together and contribute to open source. At Hyperlane, I helped developers understand and use cross-chain infrastructure through documentation, education, and product launches.",
     "I started Push to Prod to work with founders who care as much about how people experience their products as they do about the technology behind them.",
