@@ -9,7 +9,7 @@ export const identity = {
     'https://x.com/edatweets_',
     'https://www.linkedin.com/in/eda-akturk-a9624b105/',
     'https://github.com/edakturk14',
-    'https://edatweets.substack.com/',
+    'https://pushtoprodstudio.substack.com/',
   ],
 };
 export const social = {

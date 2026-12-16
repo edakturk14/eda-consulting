@@ -4,11 +4,11 @@ import {readFileSync} from 'node:fs';
 // Published source metadata, not runtime feeds. Dates on the original nine
 // portfolio entries remain authoritative for those entries.
 // Additional titles, dates and bylines checked against the publication archives:
-// https://edatweets.substack.com/feed (and the linked publication archive)
+// https://pushtoprodstudio.substack.com/feed (and the linked publication archive)
 // https://paragraph.com/api/blogs/rss/%40edatweets
 // https://eda.hashnode.dev/rss.xml and https://eda.hashnode.dev/archive
 // Personal essays can use Life; other mixed-topic posts may remain uncategorized.
-export const subscriptionURL = 'https://edatweets.substack.com/subscribe';
+export const subscriptionURL = 'https://pushtoprodstudio.substack.com/subscribe';
 export const featuredIDs = ['chatgpt-question', 'jev', 'grok-bot'];
 const cryptoIDs = new Set(['intents-guide', 'hyperlane-guide', 'defi-gho', 'zk-guide']);
 const aiIDs = new Set(['chatgpt-question', 'jev', 'grok-bot']);
