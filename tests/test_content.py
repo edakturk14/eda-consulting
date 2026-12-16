@@ -107,7 +107,7 @@ class ContentTests(unittest.TestCase):
             self.assertTrue(heading.inside(about))
             self.assertEqual((heading.tag, heading.text.strip()), (tag, label))
         self.assertIn("I’m the founder of Push to Prod Studio.", about.text)
-        self.assertIn("I joined Hyperlane as its first developer relations hire.", about.text)
+        self.assertIn("I’ve led developer documentation, taught technical workshops, built education programs, and helped launch products.", about.text)
         teams = next(e for e in self.home.elements if e.has_class("history-logos"))
         self.assertTrue(teams.inside(about))
         self.assertEqual(teams.attributes["aria-labelledby"], "about-teams-title")
