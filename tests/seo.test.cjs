@@ -99,7 +99,7 @@ test('identity and service data describe the visible person and existing service
   assert.equal(disclosures.length, questions.length);
   for (const [index, question] of questions.entries()) {
     const [, attributes, content] = disclosures[index];
-    assert.doesNotMatch(attributes, /\bopen(?:\s|=|$)/, 'Each answer starts collapsed');
+    assert.equal(/\bopen(?:\s|=|$)/.test(attributes), index === 0, 'The first answer is visible; other answers start collapsed');
     const summary = content.match(/^<summary>([\s\S]*?)<\/summary>/)[1].replace(/<[^>]*>/g, '');
     assert.equal(summary, question.question);
     assert.ok(content.replace(/<[^>]*>/g, '').includes(question.answer), 'Answers remain in static HTML without JavaScript');

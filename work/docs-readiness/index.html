@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#171618" />
+  <meta name="theme-color" content="#201a1d" />
   <title>Docs Readiness Check | Push to Prod Studio</title>
   <meta name="description" content="Check a public documentation URL for llms.txt, clean Markdown, copy-paste quickstarts, page structure, and agent extras." />
   <meta property="og:title" content="Docs Readiness Check | Push to Prod Studio" />
@@ -25,12 +25,15 @@
   <meta name="twitter:image" content="https://pushtoprod.studio/assets/social/push-to-prod-wordmark.png" />
   <meta name="twitter:image:alt" content="Push to Prod Studio. Making complicated technology easier to understand." />
   <script type="application/ld+json" id="site-structured-data">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://pushtoprod.studio/work/docs-readiness/#webpage","url":"https://pushtoprod.studio/work/docs-readiness/","name":"Docs Readiness Check | Push to Prod Studio","description":"Check a public documentation URL for llms.txt, clean Markdown, copy-paste quickstarts, page structure, and agent extras.","inLanguage":"en","isPartOf":{"@id":"https://pushtoprod.studio/#website"},"about":{"@id":"https://pushtoprod.studio/#organization"}},{"@type":"WebSite","@id":"https://pushtoprod.studio/#website","url":"https://pushtoprod.studio/","name":"Push to Prod Studio","inLanguage":"en","publisher":{"@id":"https://pushtoprod.studio/#organization"}},{"@type":"Organization","@id":"https://pushtoprod.studio/#organization","name":"Push to Prod Studio","url":"https://pushtoprod.studio/","description":"We help technical companies explain their products, reach developers, and grow.","founder":{"@id":"https://pushtoprod.studio/#person"},"mainEntityOfPage":{"@id":"https://pushtoprod.studio/#webpage"}},{"@type":"Person","@id":"https://pushtoprod.studio/#person","name":"Eda Akturk","url":"https://pushtoprod.studio/#about","image":"https://pushtoprod.studio/eda-akturk.jpeg","description":"Eda Akturk is the founder of Push to Prod Studio.","sameAs":["https://x.com/edatweets_","https://www.linkedin.com/in/eda-akturk-a9624b105/","https://github.com/edakturk14","https://edatweets.substack.com/"]}]}</script>
-  <script src="/theme.js?v=edab01403f24"></script>
+  <script src="/theme.js?v=bd31f02549e5"></script>
   <link rel="stylesheet" href="/styles.css?v=347058530f01" />
   <link rel="stylesheet" href="/enquiry.css?v=858d755cce1b" />
-  <link rel="stylesheet" href="/header.css?v=3c5c2281c957" />
+  <link rel="stylesheet" href="/header.css?v=9041e277f8e8" />
   <link rel="stylesheet" href="/about.css?v=71791d9813b1" />
   <link rel="stylesheet" href="/work.css?v=0f6c0aa3fd80" />
+  <link rel="stylesheet" href="/studio-shared.css?v=608a9d58c015" />
+  <link rel="stylesheet" href="/studio-home.css?v=409c3e2b50db" />
+  <link rel="stylesheet" href="/studio-services.css?v=c70aebac7322" />
   <link rel="icon" href="/favicon.ico?v=e303201cf66c" type="image/x-icon" sizes="16x16 32x32 48x48 64x64" />
   <link rel="icon" href="/favicon-16x16.png?v=f660c121a483" type="image/png" sizes="16x16" />
   <link rel="icon" href="/favicon-32x32.png?v=d53f09837a5d" type="image/png" sizes="32x32" />
@@ -56,6 +59,14 @@
       </div>
     </div>
     <div class="identity-actions">
+      <div class="theme-controls" role="group" aria-label="Color theme" hidden>
+        <button class="theme-option" type="button" data-set-theme="light" aria-pressed="false" aria-label="Switch to light mode" title="Switch to light mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
+        <button class="theme-option" type="button" data-set-theme="dark" aria-pressed="true" aria-label="Switch to dark mode" title="Switch to dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 13a8.5 8.5 0 0 1-9.5-9.5A8.5 8.5 0 1 0 20.5 13Z"/></svg>
+        </button>
+      </div>
       <button class="mobile-menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h14M3 13h14"/></svg></button>
     </div>
     <nav aria-label="Main navigation" class="navigation" id="site-navigation">
@@ -192,14 +203,7 @@
         <a href="https://edatweets.substack.com/" target="_blank" rel="noopener noreferrer" aria-label="Eda’s Substack" title="Substack"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 2h18v2H3V2Zm0 4h18v2H3V6Zm0 4h18v13l-9-5-9 5V10Z"/></svg></a>
         <a href="mailto:hello@pushtoprod.studio" aria-label="Email Push to Prod Studio" title="Email"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none"><rect x="2.5" y="4.5" width="19" height="15" rx="1" stroke="currentColor" stroke-width="1.6"/><path d="m3 6 9 7 9-7" stroke="currentColor" stroke-width="1.6"/></svg></a>
       </nav>
-      <div class="theme-controls" role="group" aria-label="Color theme" hidden>
-        <button class="theme-option" type="button" data-set-theme="light" aria-pressed="false" aria-label="Light mode" title="Light mode">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
-        </button>
-        <button class="theme-option" type="button" data-set-theme="dark" aria-pressed="true" aria-label="Dark mode" title="Dark mode">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 13a8.5 8.5 0 0 1-9.5-9.5A8.5 8.5 0 1 0 20.5 13Z"/></svg>
-        </button>
-      </div>
+
     </footer>
 </body>
 </html>

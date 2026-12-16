@@ -13,12 +13,18 @@
     function render() {
       const dark = root.dataset.theme === 'dark';
       buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.setTheme === root.dataset.theme)));
-      if (meta) meta.setAttribute('content', dark ? '#171618' : '#faf8f5');
+      if (meta) meta.setAttribute('content', dark ? '#201a1d' : '#fbf8f9');
     }
     function applyTheme(next) {
+      const focusWasOnControl = [...buttons].includes(document.activeElement);
       root.dataset.theme = next;
       try { localStorage.setItem('eda-theme', next); } catch {}
       render();
+      // The switch shows the destination theme, so preserve keyboard focus when
+      // the previously clicked icon becomes hidden after the change.
+      if (focusWasOnControl) {
+        [...buttons].find(button => button.dataset.setTheme !== next)?.focus({preventScroll:true});
+      }
     }
     function finishTransition() {
       delete root.dataset.themeTransition;

@@ -1,0 +1,125 @@
+/* The studio's shared type, colors and spacing apply to every static route. */
+:root,
+:root[data-theme='dark'] {
+  color-scheme:dark;
+  --paper:#201a1d;
+  --paper-rgb:32,26,29;
+  --ink:#f6f1ef;
+  --body-copy:#c4b5bd;
+  --muted:#c4b5bd;
+  --wash:#2a2227;
+  --surface:#2a2227;
+  --surface-hover:#352a30;
+  --line:#55424c;
+  --control-line:#8c7783;
+  --accent:#e3a6b8;
+  --accent-hover:#f2c2d0;
+  --accent-soft:#35232c;
+  --accent-focus:#ffbbd0;
+  --primary:#f3e9ed;
+  --primary-text:#452030;
+  --primary-hover:#e9d7df;
+  --wine:#6c263f;
+  --wine-ink:#fff0f4;
+  --bg:var(--paper);
+  --raised:var(--surface-hover);
+  --button:var(--primary);
+  --button-ink:var(--primary-text);
+  --focus:var(--accent-focus);
+  --font-body:'DM Sans',sans-serif;
+  --font-display:var(--font-body);
+  --text-body:16px;
+  --text-interface:15px;
+  --text-meta:14px;
+  --text-card:20px;
+  --leading-body:1.6;
+  --leading-heading:1.3;
+  --page-width:1120px;
+  --page-gutter:clamp(24px,5vw,72px);
+  --page-top:56px;
+  --page-title-size:clamp(36px,3.65vw,48px);
+  --section-title-size:clamp(28px,2.7vw,36px);
+  --section-gap:clamp(88px,9vw,128px);
+  --heading-gap:32px;
+  --footer-gap:0px;
+  --radius-card:12px;
+  --radius-image:12px;
+  --image-rest:none;
+  --max:var(--page-width);
+  --gutter:var(--page-gutter);
+  --section:var(--section-gap);
+  --radius:12px;
+}
+:root[data-theme='light'] {
+  color-scheme:light;
+  --paper:#fbf8f9;
+  --paper-rgb:251,248,249;
+  --ink:#3a2530;
+  --body-copy:#705c66;
+  --muted:#705c66;
+  --wash:#f2eaee;
+  --surface:#f2eaee;
+  --surface-hover:#eadce2;
+  --line:#c7b4be;
+  --control-line:#9e8692;
+  --accent:#7a2948;
+  --accent-hover:#572037;
+  --accent-soft:#efdee5;
+  --accent-focus:#923657;
+  --primary:#6c263f;
+  --primary-text:#fff3f7;
+  --primary-hover:#512037;
+}
+html { scrollbar-color:var(--line) var(--paper); }
+body { background:var(--paper); color:var(--ink); font:400 16px/1.6 var(--font-body); }
+button, input, textarea, select { font-family:var(--font-body); }
+button, a, input, summary { touch-action:manipulation; }
+a { text-underline-offset:5px; }
+p { text-wrap:pretty; }
+h1, h2, h3 { font-family:var(--font-body); font-style:normal; text-wrap:balance; }
+main h1, .writing-heading h1, .work-heading h1, .work-with-me h1 {
+  font-family:var(--font-body);
+  font-size:var(--page-title-size);
+  font-weight:700;
+  font-style:normal;
+  letter-spacing:-.025em;
+  line-height:1.14;
+}
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline:2px solid var(--accent-focus); outline-offset:5px; border-radius:3px; }
+.button-primary { min-height:48px; padding:12px 24px; border-radius:6px; font:500 15px/1.5 var(--font-body); text-decoration:none; }
+.external-link:not(.button-primary), .services-invitation a, #toolpage .crumb a { text-decoration:underline; text-decoration-thickness:1px; text-decoration-color:currentColor; }
+.external-link:not(.button-primary) { border-bottom:0; }
+.external-link:not(.button-primary):hover { color:var(--accent-hover); }
+
+/* Preserve the Work and Writing layouts, with the same readable type and gutters. */
+#portfolio, #toolpage { padding-bottom:var(--section-gap); }
+#portfolio .work-group-title, .writing-page .writing-section-title { font-weight:500; letter-spacing:-.025em; }
+#portfolio .gallery[data-section='writing'], #portfolio .work-grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:48px 32px;
+}
+#portfolio .card, #portfolio .card-inner, #portfolio .card-visual { border:0; box-shadow:none; background:transparent; }
+#portfolio .card-caption :is(h2,h3) { font:500 20px/1.35 var(--font-body); letter-spacing:-.015em; }
+#portfolio .card-description { font-size:16px; line-height:1.6; }
+#portfolio .card-meta { font-size:14px; }
+#portfolio .card img { filter:none; }
+.writing-page .writing-row-title { font:500 18px/1.4 var(--font-body); letter-spacing:-.015em; }
+.writing-page .writing-row-meta { font-size:14px; }
+.writing-page .writing-signup p { font-size:14px; }
+.writing-page .writing-row-title, .writing-page .writing-card-title { color:var(--ink); }
+.writing-page .writing-row-title:hover, .writing-page .writing-card-title:hover { color:var(--accent); }
+#toolpage .lede { max-width:700px; }
+#toolpage .work-heading { padding:0; }
+#toolpage .work-heading h1 { font-weight:700; }
+@media(max-width:1099px) {
+  #portfolio .gallery[data-section='writing'], #portfolio .work-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:700px) {
+  :root, :root[data-theme='dark'], :root[data-theme='light'] { --page-top:40px; --heading-gap:28px; }
+  #portfolio .gallery[data-section='writing'], #portfolio .work-grid { grid-template-columns:minmax(0,1fr); gap:40px; }
+  .writing-heading { align-items:flex-start; gap:24px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html { scroll-behavior:auto; }
+}

@@ -1,18 +1,18 @@
 // The homepage, service cards, contact form and structured data share this list.
 export const services = [
   {
-    id:'product-communications', name:'Product Communications',
-    homeLabel:'Product messaging',
-    homeSummary:'Launch copy and demos',
-    description:'We help you introduce new products and features, explain why they matter, and reach the right audience.',
-    examples:['Launch messaging and announcements', 'Feature explainers', 'Product demos'],
-  },
-  {
     id:'technical-content', name:'Technical Content & Education',
     homeLabel:'Content and education',
     homeSummary:'Articles, tutorials, and videos',
     description:'We turn the knowledge inside your engineering team into articles, tutorials, videos, and workshops that people can learn from.',
     examples:['Articles, tutorials, and newsletters', 'AI explainers and presentations', 'Workshops and internal training'],
+  },
+  {
+    id:'product-communications', name:'Product Communications',
+    homeLabel:'Product messaging',
+    homeSummary:'Launch copy and demos',
+    description:'We help you introduce new products and features, explain why they matter, and reach the right audience.',
+    examples:['Launch messaging and announcements', 'Feature explainers', 'Product demos'],
   },
   {
     id:'developer-experience', name:'Developer Experience',
@@ -26,7 +26,7 @@ export const services = [
     homeLabel:'Community growth',
     homeSummary:'Meetups and hackathons',
     description:'We help you reach developers, give them reasons to try your product, and build programs that keep them involved.',
-    examples:['Developer outreach and community programs', 'Event and hackathon planning', 'Technical talks and workshops'],
+    examples:['Developer outreach and community programs', 'Events and hackathons', 'Technical talks and workshops'],
   },
 ];
 

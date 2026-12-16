@@ -5,7 +5,6 @@ import {items, workGroups} from '../content/gallery.mjs';
 import {featuredWriting, featuredIDs, archiveWriting, subscriptionURL, writingFilter} from '../content/writing.mjs';
 import {origin, pages, studio} from '../content/site.mjs';
 import {services, questions} from '../content/services.mjs';
-import {serviceIcon, linkArrow} from '../content/home-icons.mjs';
 import {social, structuredData, llmsText} from '../content/seo.mjs';
 import {loadThumbnails, imageSizes} from './thumbnails.mjs';
 
@@ -80,26 +79,23 @@ function homeProjects() {
     {id:'web2-web3', type:'Video series · 15 episodes'},
     {id:'chatgpt-question', type:'Illustrated article'},
   ];
-  // Three equal columns on desktop and a swipeable row on small screens.
-  const sizes = '(min-width: 1056px) 304px, (min-width: 701px) calc((100vw - 144px) / 3), calc(88vw - 42px)';
-  const image = item => {
+  const cards = projects.map(({id, type}, index) => {
+    const item = items.find(project => project.id === id);
     const candidates = thumbnails.get(item.image);
     const first = candidates?.[0];
+    const sizes = '(min-width: 1264px) 544px, (min-width: 761px) calc((100vw - 144px) / 2), calc(100vw - 48px)';
     const responsive = first ? ` srcset="${escape(candidates.map(candidate => `/${candidate.path} ${candidate.width}w`).join(', '))}" sizes="${sizes}" width="${first.width}" height="${first.height}"` : '';
-    return `<img src="/${escape(first?.path || item.image)}"${responsive} alt="${escape(item.alt)}" loading="lazy" decoding="async" />`;
-  };
-  const cards = projects.map(({id, type}) => {
-    const item = items.find(project => project.id === id);
+    const image = `<img src="/${escape(first?.path || item.image)}"${responsive} alt="${escape(item.alt)}" loading="lazy" decoding="async" />`;
+    const [label, url] = item.links[0];
     const titleID = `home-project-${id}`;
-    return `<article class="home-project" data-project-card aria-labelledby="${titleID}">
-      <a class="home-project-main" href="${escape(item.links[0][1])}" target="_blank" rel="noopener noreferrer" aria-labelledby="${titleID}">
-        <div class="home-project-image">${image(item)}</div>
-        <div class="home-project-title"><h3 id="${titleID}">${escape(item.title)}</h3>${linkArrow}</div>
-        <span class="project-type">${escape(type)}</span>
-      </a>
+    return `<article class="project" data-project-card aria-labelledby="${titleID}">
+      ${external(url, image, 'project-image').replace('<a ', `<a aria-label="${escape(item.title)}" `)}
+      <div class="project-copy"><h3 id="${titleID}">${escape(item.title)}</h3><div class="project-meta">${escape(type)}</div>
+        ${item.description ? `<p>${escape(item.description)}</p>\n        ` : ''}${external(url, escape(label), 'text-link')}
+      </div>
     </article>`;
   }).join('\n');
-  return `<section class="home-work" id="selected-work" aria-labelledby="home-work-title" tabindex="-1"><div class="home-work-heading"><h2 class="home-section-title" id="home-work-title">Selected work</h2><a class="external-link home-all-work" href="/work/">View all work <span aria-hidden="true">↗</span></a></div><div class="home-projects-grid">${cards}</div></section>`;
+  return `<section class="wrap section" id="selected-work" aria-labelledby="home-work-title" tabindex="-1"><div class="section-head"><h2 id="home-work-title">Selected work</h2><a class="text-link" href="/work/">View all work</a></div><div class="selected-projects">${cards}</div></section>`;
 }
 
 function selectedWriting() {
@@ -108,8 +104,8 @@ function selectedWriting() {
     if (!post) throw new Error(`Unknown homepage article: ${id}`);
     return post;
   });
-  const rows = posts.map(item => `<li class="home-writing-row">${external(item.url, escape(item.title), 'home-writing-title')}<p class="home-writing-meta"><time datetime="${item.publishedAt}">${new Date(`${item.publishedAt}T12:00:00Z`).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}</time></p></li>`).join('\n');
-  return `<section class="home-latest" aria-labelledby="home-writing-title"><div class="home-work-heading"><h2 class="home-section-title" id="home-writing-title">Selected writing</h2><a class="external-link" href="/writing/">View all writing <span aria-hidden="true">↗</span></a></div><ul class="home-writing-list">${rows}</ul></section>`;
+  const rows = posts.map(item => `<li class="home-writing-row">${external(item.url, `<h3>${escape(item.title)}</h3><time datetime="${item.publishedAt}">${new Date(`${item.publishedAt}T12:00:00Z`).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}</time>`)}</li>`).join('\n');
+  return `<section class="wrap section writing" id="writing" aria-labelledby="home-writing-title"><div class="writing-grid"><div class="writing-intro"><h2 id="home-writing-title">Read our blog</h2><a class="text-link" href="/writing/">View all writing</a></div><ul class="writing-list home-writing-list">${rows}</ul></div></section>`;
 }
 
 function writingPage() {
@@ -159,8 +155,8 @@ const navigationPages = [
 for (const page of pages) {
   let content = ['home', 'work-with-me', 'release-brief', 'docs-readiness'].includes(page.id) ? await read(`content/${page.id}.html`) : portfolio(page.id);
   if (page.id === 'home') {
-    const offers = services.map(({id, homeLabel, homeSummary}) =>
-      `        <a href="/work-with-us/#${escape(id)}">${serviceIcon(id)}<h3>${escape(homeLabel)}</h3><p>${escape(homeSummary)}</p></a>`
+    const offers = services.map((service, index) =>
+      `      <details class="service"${index === 0 ? ' open' : ''}><summary>${escape(service.homeLabel)}<span class="plus" aria-hidden="true"></span></summary><div class="service-body"><p>${escape(service.description)}</p><ul class="deliverables" role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></div></details>`
     ).join('\n');
     content = content.replace('{{homeServices}}', offers)
       .replace('{{homeProjects}}', homeProjects())
@@ -169,9 +165,9 @@ for (const page of pages) {
   if (page.id === 'work-with-me') {
     content = content.replaceAll('{{contactEmail}}', contactEmail);
     content = content.replace('{{serviceOptions}}', services.map(service => `<option value="${escape(service.name)}">${escape(service.name)}</option>`).join(''));
-    content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card" id="${escape(service.id)}">${serviceIcon(service.id)}<h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p><ul role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
-    content = content.replace('{{serviceQuestions}}', questions.map(question => {
-      return `<details class="service-question"><summary>${escape(question.question)}<svg class="faq-toggle" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></summary><div class="service-answer"><p>${escape(question.answer)}</p></div></details>`;
+    content = content.replace('{{serviceCards}}', services.map(service => `<article class="service-card" id="${escape(service.id)}"><div><h3>${escape(service.name)}</h3><p class="service-summary">${escape(service.description)}</p></div><ul class="service-examples" role="list">${service.examples.map(example => `<li>${escape(example)}</li>`).join('')}</ul></article>`).join('\n'));
+    content = content.replace('{{serviceQuestions}}', questions.map((question, index) => {
+      return `<details class="service-question"${index === 0 ? ' open' : ''}><summary>${escape(question.question)}<svg class="faq-toggle" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4"/></svg></summary><div class="service-answer"><p>${escape(question.answer)}</p></div></details>`;
     }).join('\n'));
   }
   const navigation = navigationPages.map(item => `      <a class="nav-link" href="${item.navHref || item.path}"${!item.navHref && item.id === (page.parent || page.id) ? ' aria-current="page"' : ''}><span>${item.label}</span></a>`).join('\n');

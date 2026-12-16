@@ -1,0 +1,392 @@
+/* Services use the shared studio typography, with the original page content. */
+.work-with-me {
+  padding-top: 40px;
+  padding-bottom: 32px;
+}
+
+.work-with-me .services-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  max-width: none;
+  padding: 0;
+  text-align: left;
+}
+
+.work-with-me .services-header h1 {
+  margin: 0 0 28px;
+  font-weight: 700;
+}
+
+.work-with-me .services-header .services-intro {
+  width: 75%;
+  max-width: 780px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+
+.work-with-me .services-header .project-jump {
+  margin-top: 32px;
+}
+
+.work-with-me > section {
+  margin-top: clamp(80px, 8vw, 112px);
+}
+
+.work-with-me .services-grid {
+  max-width: none;
+}
+
+.work-with-me :is(.services-title, .testimonials-header h2, .enquiry-heading) {
+  margin: 0 0 32px;
+  color: var(--ink);
+  font-size: clamp(1.75rem, 2.7vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -.025em;
+}
+
+.work-with-me .services-cards {
+  display: block;
+}
+
+.work-with-me .service-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: none;
+  grid-row: auto;
+  align-items: center;
+  gap: 60px;
+  margin: 0;
+  padding: 40px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transition: none;
+  transform: none;
+  scroll-margin-top: 120px;
+}
+
+.work-with-me .service-card:hover {
+  transform: none;
+}
+
+.work-with-me .service-card h3 {
+  margin: 0 0 14px;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+
+.work-with-me .service-card .service-summary {
+  max-width: 480px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.work-with-me .service-card ul {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.65;
+  list-style: disc;
+}
+
+.work-with-me .service-card li::marker {
+  color: var(--accent);
+  font-size: .75em;
+}
+
+.work-with-me .service-card li + li {
+  margin-top: 8px;
+}
+
+.work-with-me .services-invitation {
+  margin: 24px 0 0;
+  font-size: .9375rem;
+}
+
+.work-with-me .services-invitation a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.work-with-me .testimonials-header {
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.work-with-me .testimonials-header h2 {
+  margin: 0;
+}
+
+.work-with-me .testimonial-controls {
+  gap: 8px;
+  margin: 0;
+}
+
+.work-with-me .testimonial-controls button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+}
+
+.work-with-me .testimonials-window {
+  min-width: 0;
+}
+
+.work-with-me .testimonial-row {
+  padding: 2px 2px 20px;
+  scroll-padding: 2px;
+  scroll-snap-type: x mandatory;
+}
+
+.work-with-me .testimonial-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 24px) / 2);
+  gap: 24px;
+}
+
+.work-with-me .testimonial-card {
+  padding: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.work-with-me .testimonial-card:focus-within {
+  border-color: var(--accent);
+}
+
+.work-with-me .testimonial-card blockquote {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+
+.work-with-me .testimonial-card blockquote p + p {
+  margin-top: 14px;
+}
+
+.work-with-me :is(.testimonial-card blockquote a, .testimonial-context) {
+  color: var(--accent);
+}
+
+.work-with-me .testimonial-link-preview {
+  margin: 20px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.work-with-me .testimonial-link-preview img {
+  width: 100%;
+  height: auto;
+  max-height: 200px;
+  object-fit: contain;
+}
+
+.work-with-me .testimonial-link-preview > span {
+  padding: 12px 0 0;
+}
+
+.work-with-me .testimonial-link-preview small {
+  margin-bottom: 8px;
+  font-size: .8125rem;
+}
+
+.work-with-me .testimonial-link-preview strong {
+  font-size: .9375rem;
+  font-weight: 500;
+}
+
+.work-with-me .testimonial-context {
+  margin: 14px 0 0;
+  font-size: .875rem;
+}
+
+.work-with-me .testimonial-card figcaption {
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 24px;
+  font-size: .875rem;
+}
+
+.work-with-me .testimonial-avatar {
+  flex-basis: 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.work-with-me .testimonial-card figcaption strong {
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.work-with-me .testimonial-card figcaption span span {
+  font-size: .8125rem;
+  color: var(--muted);
+}
+
+.work-with-me .testimonial-card .testimonial-source {
+  flex-basis: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: auto;
+  border: 0;
+}
+
+.work-with-me .services-faq {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.3fr);
+  gap: clamp(48px, 8vw, 100px);
+}
+
+.work-with-me .services-faq .services-title {
+  margin: 0;
+}
+
+.work-with-me .service-question {
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.work-with-me .service-question:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.work-with-me .service-question summary {
+  gap: 24px;
+  min-height: 68px;
+  padding: 22px 0;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+
+.work-with-me .service-answer {
+  margin: 0;
+  padding: 0 24px 24px 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.work-with-me .faq-toggle {
+  flex-shrink: 0;
+}
+
+.work-with-me .services-enquiry {
+  max-width: 820px;
+  margin-inline: auto;
+  padding: 48px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.work-with-me .services-enquiry .services-contact {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.work-with-me .services-contact p {
+  max-width: none;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.work-with-me .enquiry-fields {
+  gap: 24px;
+}
+
+.work-with-me .enquiry-field label {
+  font-size: .9375rem;
+}
+
+.work-with-me .enquiry-field label span {
+  color: var(--muted);
+}
+
+.work-with-me .enquiry-field :is(input, select, textarea) {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  caret-color: var(--accent);
+}
+
+.work-with-me .enquiry-field select {
+  appearance: none;
+  padding-right: 40px;
+  background-image: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%23b28b9c" stroke-width="2"%3E%3Cpath d="m6 9 6 6 6-6"/%3E%3C/svg%3E');
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
+.work-with-me .services-contact .enquiry-fallback {
+  margin-top: 24px;
+  font-size: .875rem;
+}
+
+.work-with-me .enquiry-fallback a {
+  color: var(--accent);
+}
+
+.work-with-me .services-contact .enquiry-error:not([hidden]) {
+  margin: 24px 0 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.work-with-me .enquiry-success h2 {
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .work-with-me { padding-top: 24px; }
+  .work-with-me .services-header .services-intro { width: 100%; }
+  .work-with-me > section { margin-top: 72px; }
+  .work-with-me .service-card { grid-template-columns: 1fr; gap: 24px; padding: 32px 0; }
+  .work-with-me .testimonial-group { grid-auto-columns: 85%; }
+  .work-with-me .testimonial-card { padding: 24px; }
+  .work-with-me .services-faq { grid-template-columns: 1fr; gap: 28px; }
+  .work-with-me .services-enquiry { padding: 28px; }
+  .work-with-me .enquiry-fields { grid-template-columns: minmax(0, 1fr); }
+  .work-with-me .enquiry-field-wide { grid-column: auto; }
+}
+
+@media (max-width: 480px) {
+  .work-with-me .testimonial-group { grid-auto-columns: 92%; }
+  .work-with-me .testimonials-header { align-items: flex-start; gap: 16px; }
+  .work-with-me .testimonial-controls { gap: 4px; }
+  .work-with-me .services-header .services-intro { font-size: 1rem; }
+}

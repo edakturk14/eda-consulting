@@ -7,13 +7,13 @@ const source = readFileSync(require.resolve('../work-with-me.js'), 'utf8');
 test('services use the supplied introduction and exactly four cards with exact summaries and deliverables', () => {
   const html = readFileSync(require.resolve('../work-with-us/index.html'), 'utf8');
   assert.ok(html.includes('<p class="services-intro">We work directly with your engineers, explore your product, and get familiar with your codebase and documentation. That gives us the context to explain what you’ve built accurately and identify where your users need help.</p>'));
-  const services = [...html.matchAll(/<article class="service-card" id="([^"]+)">\s*<svg class="service-drawing"[^>]*>[\s\S]*?<\/svg>\s*<h3>(.*?)<\/h3>\s*<p class="service-summary">(.*?)<\/p>\s*<ul role="list">([\s\S]*?)<\/ul>\s*<\/article>/g)]
+  const services = [...html.matchAll(/<article class="service-card" id="([^"]+)">\s*<div>\s*<h3>(.*?)<\/h3>\s*<p class="service-summary">(.*?)<\/p>\s*<\/div>\s*<ul class="service-examples" role="list">([\s\S]*?)<\/ul>\s*<\/article>/g)]
     .map(([, id, title, summary, list]) => [id, title.replaceAll('&amp;', '&'), summary.replaceAll('&#39;', "'"), [...list.matchAll(/<li>(.*?)<\/li>/g)].map(([, text]) => text.replace(/<[^>]*>/g, ''))]);
   assert.deepEqual(services, [
-    ['product-communications', 'Product Communications', 'We help you introduce new products and features, explain why they matter, and reach the right audience.', ['Launch messaging and announcements', 'Feature explainers', 'Product demos']],
     ['technical-content', 'Technical Content & Education', 'We turn the knowledge inside your engineering team into articles, tutorials, videos, and workshops that people can learn from.', ['Articles, tutorials, and newsletters', 'AI explainers and presentations', 'Workshops and internal training']],
+    ['product-communications', 'Product Communications', 'We help you introduce new products and features, explain why they matter, and reach the right audience.', ['Launch messaging and announcements', 'Feature explainers', 'Product demos']],
     ['developer-experience', 'Developer Experience', 'We identify where developers get stuck and improve the documentation, examples, and onboarding experience that take them from signup to their first working integration.', ['Onboarding reviews', 'Documentation and quickstarts', 'Code examples and sample projects']],
-    ['community-growth', 'Community & Growth', 'We help you reach developers, give them reasons to try your product, and build programs that keep them involved.', ['Developer outreach and community programs', 'Event and hackathon planning', 'Technical talks and workshops']]
+    ['community-growth', 'Community & Growth', 'We help you reach developers, give them reasons to try your product, and build programs that keep them involved.', ['Developer outreach and community programs', 'Events and hackathons', 'Technical talks and workshops']]
   ]);
   assert.equal([...html.matchAll(/class="service-card"/g)].length, 4);
   const section = html.match(/<section class="services-grid"[\s\S]*?<\/section>/)[0];
