@@ -107,7 +107,7 @@ test('the header platform links and selected carousel precede archive-only filte
   assert.ok(html.indexOf('id="more-writing-title"') < html.indexOf('class="writing-filters"'));
   assert.ok(html.indexOf('class="writing-filters"') < html.indexOf('id="writing-archive-rows"'));
   assert.equal(html.includes('writing-profiles'),false);
-  for (const url of ['https://edatweets.substack.com/','https://paragraph.com/@edatweets','https://eda.hashnode.dev/']) {
+  for (const url of ['https://pushtoprodstudio.substack.com/','https://paragraph.com/@edatweets','https://eda.hashnode.dev/']) {
     assert.equal(main.split(`href="${url}"`).length-1,1);
   }
   assert.ok(html.includes('aria-roledescription="carousel"'));
@@ -118,7 +118,7 @@ test('Life finds personal essays beyond the initial page without changing select
   const {archiveWriting,writingFilter}=await import('../content/writing.mjs');
   const life=archiveWriting.filter(item=>writingFilter(item)==='life');
   assert.deepEqual(life.map(item=>item.title),['Notes from the future (San Francisco)','A note to my future self on my 30th birthday']);
-  assert.equal(writingFilter(archiveWriting.find(item=>item.url==='https://edatweets.substack.com/p/what-happened-online-september')),'marketing');
+  assert.equal(writingFilter(archiveWriting.find(item=>item.url==='https://pushtoprodstudio.substack.com/p/what-happened-online-september')),'marketing');
   assert.match(fs.readFileSync('writing/index.html','utf8'),/data-filter="life"[^>]*>Life<\/button>/);
   const p=writingPage();
   p.archive[0].dataset.writingFilter='life';p.archive[20].dataset.writingFilter='life';
@@ -201,7 +201,7 @@ test('verified archive has no duplicates, valid categories and descending dates'
   assert.ok(archiveWriting.length>12);
   assert.deepEqual(archiveWriting.map(p=>p.publishedAt),archiveWriting.map(p=>p.publishedAt).sort().reverse());
   for (const p of all) assert.ok((p.category===null && p.topic===null) || (['Marketing & growth','Life'].includes(p.category) && p.topic===null) || (p.category==='Technical explainer' && ['AI','Crypto'].includes(p.topic)));
-  assert.equal(subscriptionURL,'https://edatweets.substack.com/subscribe');
+  assert.equal(subscriptionURL,'https://pushtoprodstudio.substack.com/subscribe');
 });
 test('only the three selected AI posts are flagged and hidden in the default archive', async () => {
   const {featuredWriting,archiveWriting,writingFilter}=await import('../content/writing.mjs');
@@ -228,7 +228,7 @@ test('numbered archive bookmarks remain attached to their posts rather than sort
   assert.ok(additionalWriting.every(post=>/^writing-post-\d+$/.test(post.archiveId)));
   assert.equal(new Set(additionalWriting.map(post=>post.archiveId)).size,additionalWriting.length);
   for (const [anchor,path] of [['writing-post-1','notes-from-the-future-san-francisco'],['writing-post-2','building-in-public-alexandr-wangs'],['writing-post-3','what-happened-online-september']]) {
-    const url=`https://edatweets.substack.com/p/${path}`;
+    const url=`https://pushtoprodstudio.substack.com/p/${path}`;
     assert.equal(additionalWriting.find(post=>post.url===url).archiveId,anchor);
     const row=html.match(new RegExp(`<li class="writing-row" id="${anchor}"[\\s\\S]*?</li>`))[0];
     assert.ok(row.includes(`href="${url}"`));
