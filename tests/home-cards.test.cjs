@@ -31,9 +31,9 @@ test('About keeps the full founder introduction and logo heading, without links'
   const bio = [...about.matchAll(/<p>([^<]+)<\/p>/g)].map(([, paragraph]) => paragraph.replaceAll('&amp;', '&'));
   assert.deepEqual(bio, [
     "Hey, I’m Eda! I’m the founder of Push to Prod Studio.",
-    "I started my career as a software developer. Today, I work with founders and their teams to make technical products easier to understand and use.",
-    "I joined Hyperlane as its first developer relations hire. I led the work on our developer docs, taught workshops, and helped launch new products. I later moved into product and partner engineering, working directly with the teams integrating Hyperlane.",
-    "Before that, I worked at Cisco and the World Bank Group. At BuidlGuidl, I co-created a 15-part video series on building with Ethereum and helped launch BuidlGuidl Batches, where developers build apps together and contribute to open source. The program has since run 24 cohorts with over 200 graduates.",
+    "I started as a software developer and now help people understand and use technology. I work with founders and teams across content, developer experience, and community to make complicated technology clear and approachable.",
+    "I’ve led developer documentation, taught technical workshops, built education programs, and helped launch products. My work has also expanded into product and partner engineering, working directly with teams building on the technology.",
+    "At the World Bank Group’s Technology & Innovation Lab, I worked on AI and blockchain projects. At BuidlGuidl, I co-created a 15-part video guide to building on Ethereum and helped launch BuidlGuidl Batches, where developers build applications together and contribute to open source. At Hyperlane, I helped developers understand and use cross-chain infrastructure through documentation, education, and product launches.",
     "I started Push to Prod to work with founders who care as much about how people experience their products as they do about the technology behind them.",
   ]);
 });
