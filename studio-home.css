@@ -15,7 +15,7 @@
 .studio-home .button:hover { box-shadow: 0 5px 16px #0002; background: var(--accent); }
 .studio-home .actions { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin-top: 32px; }
 
-.studio-home .hero { padding-top: 88px; padding-bottom: 48px; display: grid; grid-template-columns: 1.25fr 1fr; align-items: start; gap: clamp(40px,6vw,80px); }
+.studio-home .hero { padding-top: 112px; padding-bottom: 72px; display: grid; grid-template-columns: 1.25fr 1fr; align-items: start; gap: clamp(40px,6vw,80px); }
 .studio-home .hero-copy { min-width: 0; max-width: 600px; }
 .studio-home .hero-copy h1 { max-width: 600px; }
 .studio-home .hero-copy>p { margin-top: 20px; color: var(--muted); max-width: 450px; font-size: 1.125rem; line-height: 1.65; }
@@ -116,7 +116,7 @@
   .studio-home :is(.services-layout,.quotes-layout,.writing-grid) { gap: 48px; }
 }
 @media(max-width:760px) {
-  .studio-home .hero { padding-top: 44px; padding-bottom: 44px; grid-template-columns: 1fr; gap: 40px; }
+  .studio-home .hero { padding-top: 60px; padding-bottom: 60px; grid-template-columns: 1fr; gap: 40px; }
   .studio-home .hero-copy h1 { font-size: clamp(2rem,6vw,2.375rem); }
   .studio-home .hero-copy>p { margin-top: 20px; max-width: 460px; }
   .studio-home .actions { margin-top: 28px; gap: 24px; }

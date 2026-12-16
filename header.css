@@ -38,7 +38,9 @@ html { scroll-padding-top:112px; }
 .nav-link:focus-visible { outline:2px solid var(--accent-focus); outline-offset:6px; }
 .identity-actions { grid-column:3; grid-row:1; display:flex; align-items:center; gap:8px; margin:0; }
 .theme-controls { display:flex; align-items:center; margin:0; padding:0; border:0; background:none; border-radius:50%; }
-.theme-option { display:flex; align-items:center; justify-content:center; width:44px; height:44px; padding:0; border:1px solid var(--line); border-radius:50%; color:var(--ink); background:transparent; box-shadow:none; }
+.theme-option { position:relative; display:flex; align-items:center; justify-content:center; width:36px; height:36px; padding:0; border:1px solid var(--line); border-radius:50%; color:var(--ink); background:transparent; box-shadow:none; }
+/* Keep a comfortable click target around the smaller visible circle. */
+.theme-option::after { content:""; position:absolute; width:44px; height:44px; border-radius:50%; }
 /* Only the destination theme is shown, making this a single sun/moon switch. */
 .theme-option[aria-pressed='true'] { display:none; }
 .theme-option:hover { background:var(--surface); }
@@ -86,7 +88,7 @@ main { width:100%; flex:1; margin:0; padding:0; outline:0; }
   .header-inner { gap:10px; }
   .brand-wordmark { width:140px; }
   .identity-actions { gap:6px; }
-  .theme-option, .enhanced .mobile-menu-toggle { width:40px; height:44px; }
+  .enhanced .mobile-menu-toggle { width:40px; height:44px; }
 }
 @media(prefers-reduced-motion:reduce) { .nav-link, .footer-links a { transition:none; } }
 @media print { .sidebar { position:static; } .navigation, .identity-actions, .footer-links { display:none; } }
