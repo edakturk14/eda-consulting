@@ -150,10 +150,10 @@ const navPage = id => pages.find(page => page.id === id);
 const workWithUs = navPage('work-with-me');
 const navigationPages = [
   navPage('work'),
-  {label:'Services', navHref:`${workWithUs.path}#services-title`},
+  {...workWithUs, label:'Services'},
   navPage('writing'),
   navPage('home'),
-  workWithUs,
+  {...workWithUs, navHref:`${workWithUs.path}#project-enquiry`},
 ];
 
 for (const page of pages) {

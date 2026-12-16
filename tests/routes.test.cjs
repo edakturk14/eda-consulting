@@ -4,14 +4,14 @@ const fs = require('node:fs');
 const {legacyDestination} = require('../gallery.js');
 const readPage = route => fs.readFileSync(require.resolve(`..${route}index.html`), 'utf8');
 
-test('primary navigation distinguishes the services section from the top of Work with us on every page', async () => {
+test('primary navigation opens the Services page and links Work with us to its enquiry form on every page', async () => {
   const {pages} = await import('../content/site.mjs');
   const expected = [
     ['Work', '/work/'],
-    ['Services', '/work-with-us/#services-title'],
+    ['Services', '/work-with-us/'],
     ['Writing', '/writing/'],
     ['About', '/#about'],
-    ['Work with us', '/work-with-us/'],
+    ['Work with us', '/work-with-us/#project-enquiry'],
   ];
   for (const page of pages) {
     const html = readPage(page.path);
